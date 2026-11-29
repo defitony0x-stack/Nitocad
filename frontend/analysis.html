@@ -73,9 +73,24 @@
   .check{display:flex;gap:8px;align-items:flex-start;border-bottom:1px solid var(--line);padding:6px 0;font-size:.9rem;} .check b{min-width:3.2em;}
   @media(max-width:700px){.rowbox{grid-template-columns:1fr 1fr;} .rowbox .wide{grid-column:1/-1;}}
 
+  /* Dark mode: this page hardcodes white surfaces, so repaint them */
+  html[data-theme="dark"] .card,
+  html[data-theme="dark"] .seg label,
+  html[data-theme="dark"] svg.chart{background:var(--surface);color:var(--ink);}
+  html[data-theme="dark"] .card h3,html[data-theme="dark"] .card label,html[data-theme="dark"] .card p,html[data-theme="dark"] .card li,html[data-theme="dark"] .card td,html[data-theme="dark"] .card th{color:var(--ink);}
+  html[data-theme="dark"] .card label,html[data-theme="dark"] .note,html[data-theme="dark"] .lead{color:var(--ink-soft);}
+  html[data-theme="dark"] .banner,html[data-theme="dark"] .warn{background:#2A2312;border-color:#5C4C1E;color:#F0DFA6;}
+  html[data-theme="dark"] .banner b,html[data-theme="dark"] .warn b{color:#FFE9A8;}
+  html[data-theme="dark"] .err{background:#3A1612;border-color:#7A2E26;color:#FFB4AB;}
+  html[data-theme="dark"] .rowbox{background:var(--fog);border-color:var(--line);}
+  html[data-theme="dark"] .btn{background:#E8E8EA;border-color:#E8E8EA;color:#0A0A0A;}
+  html[data-theme="dark"] .btn.ghost{background:transparent;color:var(--ink);border-color:var(--ink-soft);}
+  html[data-theme="dark"] .tabs button[aria-selected="true"]{border-bottom-color:var(--dot);}
+  html[data-theme="dark"] #viewWrap{background:#101018;}
+  html[data-theme="dark"] h1,html[data-theme="dark"] h2,html[data-theme="dark"] h3{color:var(--ink);}
+  html[data-theme="dark"] input[type=file]{color:var(--ink);}
 </style>
 <link rel="stylesheet" href="theme.css">
-<script src="theme.js"></script><link rel="stylesheet" href="theme.css">
 <script src="theme.js"></script>
 <script defer src="/_vercel/insights/script.js"></script>
 </head>
