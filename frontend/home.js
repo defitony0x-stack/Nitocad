@@ -162,7 +162,7 @@ export function homeHtml(data) {
     `<p class="home-eyebrow">Your engineering workspace</p><h1>${esc(hello)}</h1><p class="home-sub">What are we engineering today?</p>` +
     onboarding +
     `<section class="home-card home-prompt" aria-label="Start a design"><label class="home-q" for="homeInput">What would you like to design?</label>` +
-    `<textarea id="homeInput" rows="3" maxlength="4000" placeholder="Describe your idea in plain English. Include sizes, material and what it should do..." aria-label="Describe your design">${esc(data.typed || "")}</textarea>` +
+    `<textarea id="homeInput" rows="3" maxlength="10000" placeholder="Describe your idea in plain English. Include sizes, material and what it should do..." aria-label="Describe your design">${esc(data.typed || "")}</textarea>` +
     tiers + hint +
     `<div class="home-prompt-row"><button type="button" class="chip" data-home-attach>Attach a file</button><button type="button" class="btn btn-primary" data-home-send>Start designing</button></div>` +
     `<p class="home-fine">Previews and changes are free. Generate the full files when you are ready. Check dimensions before you manufacture.</p></section>` +

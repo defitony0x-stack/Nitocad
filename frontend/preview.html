@@ -457,7 +457,7 @@ import { materialFor } from "./viewer-look.js";
   // logic) so a session/API-base choice made on either page is
   // honored on both - see that file for the fuller explanatory
   // comments on each of these.
-  const DEFAULT_API_BASE = (window.NITOCAD_CONFIG && window.NITOCAD_CONFIG.apiBase) || "https://nitocad-production-2df5.up.railway.app";
+  const DEFAULT_API_BASE = (window.NITOCAD_CONFIG && window.NITOCAD_CONFIG.apiBase) || "https://nitocad-production-2d4a4667.up.railway.app";
   function getApiBase(){ return localStorage.getItem('nitocad_api_base') || DEFAULT_API_BASE; }
 
   let chainConfig = null;
@@ -496,17 +496,6 @@ import { materialFor } from "./viewer-look.js";
       }
     }
     return account;
-  }
-
-  async function payBot(base, amountBot){
-    const cfg = await getChainConfig(base);
-    const account = await connectWallet(base);
-    const valueWei = BigInt(Math.round(amountBot * 1e18));
-    const txHash = await window.ethereum.request({
-      method: 'eth_sendTransaction',
-      params: [{ from: account, to: cfg.treasury_address, value: '0x' + valueWei.toString(16) }],
-    });
-    return txHash;
   }
 
   const WALLET_SESSION_KEY_PREFIX = 'nitocad_wallet_session_';

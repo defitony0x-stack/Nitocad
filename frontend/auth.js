@@ -5,7 +5,7 @@
 (function () {
   "use strict";
 
-  var API_BASE = (window.NITOCAD_CONFIG && window.NITOCAD_CONFIG.apiBase) || "https://nitocad-production-2df5.up.railway.app";
+  var API_BASE = (window.NITOCAD_CONFIG && window.NITOCAD_CONFIG.apiBase) || "https://nitocad-production-2d4a4667.up.railway.app";
   var SESSION_KEY = "nitocad_wallet_session_" + API_BASE;
   var WELCOME_KEY = "nitocad_welcome_pending_" + API_BASE;
   var signupBonus = 250;

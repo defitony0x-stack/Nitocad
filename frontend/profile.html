@@ -296,9 +296,7 @@
         <div id="creditsDisplay" class="credits-value">—</div>
       </div>
       <div class="actions">
-        <button class="btn btn-ghost" onclick="handleBuyCreditsClick('single')">Small boost</button>
-        <button class="btn btn-ghost" onclick="handleBuyCreditsClick('pack_1000')">Medium boost</button>
-        <button class="btn btn-ghost" onclick="handleBuyCreditsClick('pack_10000')">Large boost</button>
+        <button class="btn btn-ghost" onclick="handleBuyCreditsClick()">Get more credits</button>
         <button class="btn btn-ghost" onclick="handleDisconnectClick()">Sign out</button>
       </div>
       <p id="profileStatus" class="demo-status"></p>
@@ -379,7 +377,7 @@
   // logic) so a session/API-base choice made on either page is
   // honored on both - see that file for the fuller explanatory
   // comments on each of these.
-  const DEFAULT_API_BASE = (window.NITOCAD_CONFIG && window.NITOCAD_CONFIG.apiBase) || "https://nitocad-production-2df5.up.railway.app";
+  const DEFAULT_API_BASE = (window.NITOCAD_CONFIG && window.NITOCAD_CONFIG.apiBase) || "https://nitocad-production-2d4a4667.up.railway.app";
   function getApiBase(){ return localStorage.getItem('nitocad_api_base') || DEFAULT_API_BASE; }
 
   let chainConfig = null;
@@ -418,17 +416,6 @@
       }
     }
     return account;
-  }
-
-  async function payBot(base, amountBot){
-    const cfg = await getChainConfig(base);
-    const account = await connectWallet(base);
-    const valueWei = BigInt(Math.round(amountBot * 1e18));
-    const txHash = await window.ethereum.request({
-      method: 'eth_sendTransaction',
-      params: [{ from: account, to: cfg.treasury_address, value: '0x' + valueWei.toString(16) }],
-    });
-    return txHash;
   }
 
   const WALLET_SESSION_KEY_PREFIX = 'nitocad_wallet_session_';
@@ -854,36 +841,7 @@
     await loadJobs(base, session);
   }
 
-  window.handleBuyCreditsClick = async function(tier){
-    const base = getApiBase();
-    profileStatusEl.classList.remove('err');
-    try {
-      let session = getWalletSession(base);
-      if (!session) throw new Error('Sign in first.');
-      const cfg = await getChainConfig(base);
-      const priceBot = tier === 'single' ? cfg.credit_price_bot
-        : tier === 'pack_1000' ? cfg.pack_1000_price_bot
-        : cfg.pack_10000_price_bot;
-      profileStatusEl.textContent = `Waiting for payment: ${priceBot} BOT for a boost…`;
-      const txHash = await payBot(base, priceBot);
-      profileStatusEl.textContent = 'Confirming purchase…';
-      const resp = await fetch(base + '/credits/purchase', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer ' + session.session_id,
-        },
-        body: JSON.stringify({ tx_hash: txHash, tier }),
-      });
-      const data = await resp.json();
-      if (!resp.ok) throw new Error(data.detail || 'Purchase failed.');
-      profileStatusEl.textContent = 'Purchase complete. Usage added.';
-      loadProfile();
-    } catch (err) {
-      profileStatusEl.classList.add('err');
-      profileStatusEl.textContent = err.message || 'Purchase failed.';
-    }
-  };
+  window.handleBuyCreditsClick = function(){ window.location.href = 'pricing.html'; };
 
   window.handleDisconnectClick = async function(){
     const base = getApiBase();

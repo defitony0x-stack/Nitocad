@@ -566,7 +566,7 @@ function explodeApply(t) {
 async function explodeSetupReal() {
   if (V.islands) return V.islands;
   const c = chat(), part = c && S.activePartId ? partOf(c, S.activePartId) : null;
-  if (!c || !c.remote || !part || part.partType !== "assembly") return null;
+  if (!c || !c.remote || !part || (part.partType !== "assembly" && part.partType !== "codegen")) return null;
   const tok = V.token;
   const r = await api("GET", `/chats/${c.id}/parts/${part.id}/explode-mesh`, null, 90000);
   if (tok !== V.token || !V.mesh) return null;      // another part was opened while this loaded
@@ -1224,6 +1224,14 @@ function cgNiceStep(min, max, isInt) {
   return (n < 1.5 ? 1 : n < 3.5 ? 2 : n < 7.5 ? 5 : 10) * p;
 }
 const cgFmt = (v) => String(+Number(v).toFixed(3));
+// What was and was not verified. Anything that is not PASS is worded so it cannot be read as a pass.
+const CG_STATE = { PASS: "Passed", FAIL: "Failed", UNKNOWN: "Not checked", STALE: "Out of date" };
+function codegenChecks(box, checks) {
+  let el = box.parentNode.querySelector("[data-cg-checks]");
+  if (!el) { el = document.createElement("div"); el.setAttribute("data-cg-checks", ""); box.after(el); }
+  el.innerHTML = (checks || []).length ? "<b>Checks</b>" + checks.map((c) =>
+    `<div style="display:flex;justify-content:space-between;gap:8px;margin:4px 0"><span>${esc(c.check)}${c.note ? `<br><small>${esc(c.note)}</small>` : ""}</span><span>${esc(CG_STATE[c.state] || "Not checked")}</span></div>`).join("") : "";
+}
 let cgTimer = null;
 async function codegenMount(part) {
   if (!$("cgSliders")) return;
@@ -1232,6 +1240,7 @@ async function codegenMount(part) {
     const box = $("cgSliders");
     if (!box || S.activePartId !== part.id) return;
     const values = codegenRef(part).values, params = data.params || [];
+    codegenChecks(box, data.checks);
     if (!params.length) { box.textContent = "This part has no adjustable values."; return; }
     box.innerHTML = params.map((p) => {
       const v = values[p.name] != null ? values[p.name] : p.default, unit = p.unit === "count" ? "" : (p.unit || "");
