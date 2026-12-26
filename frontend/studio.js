@@ -29,6 +29,7 @@ const Backend = {
      everything. Returns { reply, part?, needCredits?, balance?, authExpired?, error? }. */
   async send({ chat, text }) {
     if (DEMO) return Demo.send(text, lastPart(chat));
+    if (S.ai && !S.model) return { reply: noAiText() };   // never fall through to the no-AI engine
     const body = { content: text, ...(S.model ? { model: S.model } : {}) };
     /* /turns saves the turn as a background job: a quick answer comes straight back, a long one is followed to the end and
        survives closing the page. A server without it (404 "Not Found") gets the old /messages request. */
@@ -80,6 +81,7 @@ const Backend = {
   /* Start a part from a template: a free preview, no AI. Same reply shape as send(). */
   async applyTemplate({ chat, id, text }) {
     if (DEMO) return Demo.send(text, lastPart(chat));
+    if (S.ai && !S.model) return { reply: noAiText() };   // never fall through to the no-AI engine
     const r = await api("POST", `/chats/${chat.id}/templates/${id}`);
     if (r.authExpired) return { authExpired: true };
     if (!r.ok) return { reply: r.detail || "I could not start that template. Please try again.", error: true };
@@ -761,9 +763,7 @@ function modeSpecsHtml(part, c) {
   return workspaceMode === "guided" ? Modes.guidedHtml(part, ctx) : Modes.professionalHtml(part, ctx);
 }
 function homeTiers() {
-  if (!S.ai) return [];
-  const cur = S.ai.tiers.find((x) => x.models.some((m) => m.id === S.model)) || S.ai.tiers[0];
-  return S.ai.tiers.map((t) => ({ id: t.id, label: tierName(t), on: t.id === cur.id, usable: tierUsable(t), meta: tierMeta(t) }));
+  return aiModels().map((m) => ({ id: m.id, label: modelName(m), on: m.id === S.model, usable: modelOk(m) || needsUpgrade(m), meta: modelMeta(m) }));
 }
 function homeData(typed) {
   const s = Auth.getSession();
@@ -1015,7 +1015,7 @@ const onEngine = () => String(S.model || "").startsWith("engine");
 function editChip(chip) {
   if (chip.querySelector("input") || S.busy) return;
   const key = chip.dataset.editParam, old = chip.dataset.val, prev = chip.innerHTML;
-  if (onEngine() && !ENGINE_READABLE.test(key.replace(/_mm$/, ""))) { toast("Switch to Basic or higher to change this value."); return; }
+  if (onEngine() && !ENGINE_READABLE.test(key.replace(/_mm$/, ""))) { toast("Pick an AI model to change this value."); return; }
   const input = document.createElement("input");
   input.type = "number"; input.step = "any"; input.inputMode = "decimal"; input.value = old; input.className = "chip-input"; input.setAttribute("aria-label", "New value for " + key);
   chip.textContent = key.replace(/_mm$/, "").replace(/_/g, " ") + " "; chip.appendChild(input); input.focus(); input.select();
@@ -2141,21 +2141,20 @@ const DEMO_AI = { plan: "pro", default: "basic:deepseek", tiers: [
   { id: "advanced", label: "Advanced", messages_per_day: null, messages_left: null, models: [{ id: "advanced:claude", label: "Claude", class: "expert", available: true, locked: true, requires_plan: "max" }] }
 ] };
 try { S.model = localStorage.getItem("nitocad_studio_model") || "basic:deepseek"; } catch (e) { S.model = "basic:deepseek"; }
-/* People pick a class, not a provider. Plus holds the Expert model, Advanced the most capable one. */
-const TIER_NAME = { engine: "No AI", basic: "Standard", plus: "Expert", advanced: "Expert Max" };
-const tierName = (t) => TIER_NAME[t.id] || t.label;
-const modelOk = (t, m) => !!m && m.available && !m.locked && (t.id !== "plus" || m.class !== "standard");
-const pickModel = (t) => t.models.find((m) => modelOk(t, m));
-const tierUsable = (t) => !!pickModel(t);
-const planName = (p) => (p === "max" ? "Max" : "Pro");
-const tierMeta = (t) => {
-  if (tierUsable(t)) {
-    const low = t.messages_per_day != null && t.messages_left <= Math.max(5, Math.floor(t.messages_per_day * 0.1));
-    return low ? `${t.messages_left} left today` : "";
-  }
-  const locked = t.models.find((m) => m.available && m.locked && (t.id !== "plus" || m.class !== "standard"));
-  return locked ? planName(locked.requires_plan) : "Soon";
+/* People pick a model by name. The rules engine is not a choice: it has no AI. */
+const MODEL_NAME = { "basic:deepseek": "DeepSeek", "plus:qwen": "Qwen", "plus:kimi": "Kimi", "plus:gpt": "GPT" };
+const aiModels = () => (S.ai ? S.ai.tiers.filter((t) => t.id !== "engine").flatMap((t) => t.models.map((m) => ({ ...m, tier: t })))
+  .filter((m) => m.id !== "plus:kimi" || m.available) : []);
+const modelName = (m) => MODEL_NAME[m.id] || m.label;
+const modelOk = (m) => !!m && m.available && !m.locked;
+const needsUpgrade = (m) => !!m && m.available && m.locked;
+const modelMeta = (m) => {
+  if (needsUpgrade(m)) return "Upgrade";
+  if (!m.available) return "Unavailable";
+  const t = m.tier, low = t.messages_per_day != null && t.messages_left <= Math.max(5, Math.floor(t.messages_per_day * 0.1));
+  return low ? `${t.messages_left} left today` : "";
 };
+const noAiText = () => (aiModels().some(needsUpgrade) ? "Upgrade your plan to use AI." : "AI is unavailable right now. Try again shortly.");
 async function loadAi() {
   if (DEMO) S.ai = DEMO_AI;
   else {
@@ -2164,28 +2163,28 @@ async function loadAi() {
     if (!r.ok) return;
     S.ai = r.data;
   }
-  const usable = S.ai.tiers.flatMap((t) => t.models.filter((m) => modelOk(t, m)).map((m) => m.id));
-  if (!usable.includes(S.model)) S.model = S.ai.default;
+  const usable = aiModels().filter(modelOk).map((m) => m.id);
+  if (!usable.includes(S.model)) S.model = usable.includes(S.ai.default) ? S.ai.default : usable[0] || "";
   renderAiBar();
 }
 function refreshAi() { loadAi().catch(() => {}); }
 function setTier(id) {
-  const t = S.ai && S.ai.tiers.find((x) => x.id === id);
-  if (!t || !tierUsable(t)) return;
-  if (!modelOk(t, t.models.find((m) => m.id === S.model))) S.model = pickModel(t).id;
+  const m = aiModels().find((x) => x.id === id);
+  if (needsUpgrade(m)) { openCredits(); return; }
+  if (!modelOk(m)) return;
+  S.model = m.id;
   try { localStorage.setItem("nitocad_studio_model", S.model); } catch (err) { /* private mode */ }
   renderAiBar();
 }
 function renderAiBar() {
   if (!S.ai) return;
-  const cur = S.ai.tiers.find((x) => x.models.some((m) => m.id === S.model)) || S.ai.tiers[0];
-  $("tierLabel").textContent = tierName(cur);
-  $("tierMenu").innerHTML = S.ai.tiers.map((t) => {
-    const ok = tierUsable(t), on = t.id === cur.id;
-    const meta = tierMeta(t);
-    return `<li role="option" tabindex="${ok ? 0 : -1}" data-tier="${esc(t.id)}" aria-selected="${on}" ${ok ? "" : 'aria-disabled="true"'} class="${on ? "on" : ""}${ok ? "" : " off"}"><span>${esc(tierName(t))}</span><small>${esc(meta)}</small></li>`;
+  const list = aiModels(), cur = list.find((m) => m.id === S.model);
+  $("tierLabel").textContent = cur ? modelName(cur) : list.some(needsUpgrade) ? "Upgrade" : "AI unavailable";
+  $("tierMenu").innerHTML = list.map((m) => {
+    const ok = modelOk(m) || needsUpgrade(m), on = m.id === S.model;
+    return `<li role="option" tabindex="${ok ? 0 : -1}" data-tier="${esc(m.id)}" aria-selected="${on}" ${ok ? "" : 'aria-disabled="true"'} class="${on ? "on" : ""}${ok ? "" : " off"}"><span>${esc(modelName(m))}</span><small>${esc(modelMeta(m))}</small></li>`;
   }).join("");
-  $("aiNote").textContent = tierMeta(cur) && tierUsable(cur) ? `Only ${tierMeta(cur)}` : "";
+  $("aiNote").textContent = !cur ? noAiText() : modelMeta(cur) ? `Only ${modelMeta(cur)}` : "";
   if ($("main").classList.contains("is-home")) renderThread();     // Home shows the same AI choices
 }
 function tierMenu(open) {
