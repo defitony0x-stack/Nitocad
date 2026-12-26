@@ -4,14 +4,14 @@
    so it follows both themes. Status colours are only used where status is the content. */
 
 :root{
-  --jx-ok:#3ecf8e; --jx-bad:#ff6b5e; --jx-unk:#f2b84b; --jx-pro:#6ea8ff; --jx-der:#b79cff;
+  --jx-ok:#4cc38a; --jx-bad:#f2b04b; --jx-unk:#f2b04b; --jx-pro:#92dbb8; --jx-der:#b5e6cf;
 }
 html[data-theme="light"]{
-  --jx-ok:#0f8a5a; --jx-bad:#c8321f; --jx-unk:#a46a00; --jx-pro:#1f5fcc; --jx-der:#6a3fd1;
+  --jx-ok:#26734e; --jx-bad:#f2b04b; --jx-unk:#f2b04b; --jx-pro:#4cc38a; --jx-der:#4cc38a;
 }
 
 /* ---------- state tags ---------- */
-.jx-tag{display:inline-block;font:500 .7rem/1 'JetBrains Mono','IBM Plex Mono',monospace;letter-spacing:.06em;text-transform:uppercase;
+.jx-tag{display:inline-block;font:500 .7rem/1 'JetBrains Mono','Archivo',monospace;letter-spacing:.06em;text-transform:uppercase;
   padding:5px 8px;border:1px solid currentColor;white-space:nowrap}
 .jx-s-Confirmed,.jx-PASS{color:var(--jx-ok)}
 .jx-s-Proposed{color:var(--jx-pro)}
@@ -29,15 +29,15 @@ html[data-theme="light"]{
 .jx-idea textarea:focus{border-bottom-color:var(--orange)}
 .jx-idea textarea::placeholder{color:var(--ink-soft);opacity:.8}
 .jx-chips{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0 4px}
-.jx-chip{font:400 .76rem/1 'JetBrains Mono','IBM Plex Mono',monospace;color:var(--ink-soft);background:transparent;
+.jx-chip{font:400 .76rem/1 'JetBrains Mono','Archivo',monospace;color:var(--ink-soft);background:transparent;
   border:1px solid var(--line);padding:8px 11px;cursor:pointer}
 .jx-chip:hover{color:var(--ink);border-color:var(--ink-soft)}
-.jx-chip[aria-pressed="true"],.jx-chip.on{color:var(--ink);border-color:var(--orange);background:rgba(211,84,31,.12)}
+.jx-chip[aria-pressed="true"],.jx-chip.on{color:var(--ink);border-color:var(--orange);background:rgba(76,195,138,.12)}
 .jx-idea-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
 .jx-idea-note{font-size:.82rem;color:var(--ink-soft);margin:10px 0 0}
 
 /* ---------- Workspace preview ---------- */
-.jx-ws-note{font:400 .76rem/1.4 'JetBrains Mono','IBM Plex Mono',monospace;color:var(--ink-soft);border:1px dashed var(--line);
+.jx-ws-note{font:400 .76rem/1.4 'JetBrains Mono','Archivo',monospace;color:var(--ink-soft);border:1px dashed var(--line);
   padding:9px 12px;margin:0 0 14px}
 .jx-ws-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
   border:1px solid var(--line);border-bottom:0;padding:12px 16px;background:var(--fog)}
@@ -45,7 +45,7 @@ html[data-theme="light"]{
 .jx-ws-grid{display:grid;grid-template-columns:1fr;border:1px solid var(--line)}
 .jx-panel{padding:16px;border-top:1px solid var(--line);min-width:0}
 .jx-panel:first-child{border-top:0}
-.jx-panel>h4{margin:0 0 10px;font:500 .74rem/1 'JetBrains Mono','IBM Plex Mono',monospace;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-soft)}
+.jx-panel>h4{margin:0 0 10px;font:500 .74rem/1 'JetBrains Mono','Archivo',monospace;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-soft)}
 @media(min-width:920px){
   .jx-ws-grid{grid-template-columns:1.45fr 1fr}
   .jx-panel{border-top:1px solid var(--line)}
@@ -53,29 +53,29 @@ html[data-theme="light"]{
   .jx-panel:nth-child(-n+2){border-top:0}
   .jx-panel.wide{grid-column:1/-1;border-right:0}
 }
-.jx-cv{background:#070c16;border:1px solid var(--line)}
+.jx-cv{background:#0d1729;border:1px solid var(--line)}
 .jx-cv svg{display:block;width:100%;height:auto}
 .jx-cmp{display:none;border:1px solid var(--jx-pro);padding:12px 14px;margin-top:12px}
 .jx-cmp.on{display:block}
 .jx-cmp h5{margin:0 0 6px;font-size:1rem}
 .jx-cmp p{margin:0 0 10px;color:var(--ink-soft);font-size:.95rem}
-.jx-hint{font:400 .74rem/1.4 'JetBrains Mono','IBM Plex Mono',monospace;color:var(--ink-soft);margin:10px 0 0}
+.jx-hint{font:400 .74rem/1.4 'JetBrains Mono','Archivo',monospace;color:var(--ink-soft);margin:10px 0 0}
 
 .jx-row{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;padding:11px 0;border-top:1px solid var(--line)}
 .jx-row:first-of-type{border-top:0;padding-top:0}
 .jx-row .t{flex:1;min-width:0;font-size:.98rem;color:var(--ink)}
-.jx-row .t small{display:block;font:400 .7rem/1.3 'JetBrains Mono','IBM Plex Mono',monospace;color:var(--ink-soft);margin-bottom:3px}
-.jx-row .t .ev{display:block;font:400 .74rem/1.4 'JetBrains Mono','IBM Plex Mono',monospace;color:var(--ink-soft);margin-top:3px}
+.jx-row .t small{display:block;font:400 .7rem/1.3 'JetBrains Mono','Archivo',monospace;color:var(--ink-soft);margin-bottom:3px}
+.jx-row .t .ev{display:block;font:400 .74rem/1.4 'JetBrains Mono','Archivo',monospace;color:var(--ink-soft);margin-top:3px}
 .jx-row.rej .t .tx{text-decoration:line-through;opacity:.55}
 .jx-acts{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
 .jx-btn{font:600 .9rem/1 inherit;font-family:inherit;border:1px solid var(--line);background:transparent;color:var(--ink);padding:10px 14px;cursor:pointer}
 .jx-btn:hover{border-color:var(--ink-soft)}
-.jx-btn.pri{background:var(--orange);border-color:var(--orange);color:#0a101c}
+.jx-btn.pri{background:var(--orange);border-color:var(--orange);color:#0d1729}
 .jx-btn.sm{font-size:.82rem;padding:8px 11px}
-.jx-vd{font:600 .78rem/1 'JetBrains Mono','IBM Plex Mono',monospace;letter-spacing:.06em}
+.jx-vd{font:600 .78rem/1 'JetBrains Mono','Archivo',monospace;letter-spacing:.06em}
 
 .jx-msg{border:1px solid var(--line);background:var(--fog);padding:10px 12px;margin-bottom:10px;font-size:.95rem;line-height:1.5;color:var(--ink)}
-.jx-msg small{display:block;font:400 .7rem/1 'JetBrains Mono','IBM Plex Mono',monospace;color:var(--ink-soft);margin-bottom:5px;letter-spacing:.04em}
+.jx-msg small{display:block;font:400 .7rem/1 'JetBrains Mono','Archivo',monospace;color:var(--ink-soft);margin-bottom:5px;letter-spacing:.04em}
 
 .jx-act{display:flex;gap:10px;padding:6px 0;font-size:.92rem;color:var(--ink)}
 .jx-act .d{width:9px;height:9px;border-radius:50%;margin-top:6px;flex:none;border:1px solid var(--ink-soft)}
@@ -88,7 +88,7 @@ html[data-theme="light"]{
 /* ---------- six-step journey ---------- */
 .jx-steps{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line);border-left:1px solid var(--line)}
 .jx-step{border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:22px 22px 26px}
-.jx-step .n{font:400 .74rem/1 'JetBrains Mono','IBM Plex Mono',monospace;color:var(--orange);letter-spacing:.07em}
+.jx-step .n{font:400 .74rem/1 'JetBrains Mono','Archivo',monospace;color:var(--orange);letter-spacing:.07em}
 .jx-step h3{font-size:1.35rem;line-height:1.15;margin:16px 0 8px}
 .jx-step p{margin:0;color:var(--ink-soft);line-height:1.5;font-size:1rem}
 @media(max-width:900px){.jx-steps{grid-template-columns:1fr 1fr}}
@@ -124,4 +124,4 @@ html[data-theme="light"]{
 .jx-welcome .sec-head{margin-bottom:32px}.jx-welcome .sec-head h2{max-width:22ch}
 .hero-support{margin:-12px 0 24px;font-size:1.02rem;line-height:1.5;color:var(--ink);font-weight:500;max-width:40ch}
 html[data-theme="dark"] body.adam .hero-v2 h1{max-width:19ch}
-html[data-theme="dark"] body.adam .hero-support{color:#e8edf5}
+html[data-theme="dark"] body.adam .hero-support{color:#eef3fb}

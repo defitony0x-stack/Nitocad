@@ -360,3 +360,27 @@ def test_a_case_with_no_size_is_correct_on_volume_alone():
     assert s["size_ok"] is None and s["holes_ok"] is None and s["correct"] is True
     assert eg.score_case(c, _out(c, volume_mm3=c["expect"]["volume_mm3"] * 1.2), TOL)["correct"] is False
     assert eg.score_case(c, _out(c, volume_mm3=None), TOL)["correct"] is False     # the volume it expects was never measured
+
+
+def test_a_sample_is_spread_across_the_whole_set():
+    picked = eg.spread(CASES, 50)
+    assert len(picked) == 50 and len({c["id"] for c in picked}) == 50
+    assert len({c["part_type"] for c in picked}) >= len({c["part_type"] for c in CASES}) - 2
+
+
+def test_the_beyond_catalogue_cases_are_sane():
+    cases, _ = eg.load_cases(ROOT / "tests" / "eval" / "beyond_cases.json")
+    for c in cases:
+        e = c["expect"]
+        assert e["size_mm"] == sorted(e["size_mm"]) and 0 < e["volume_mm3"] <= math.prod(e["size_mm"]), c["id"]
+
+
+def test_the_code_builder_reads_a_result(tmp_path, monkeypatch):
+    import codegen_llm
+
+    async def fake(prompt, llm, runner, **kw):
+        return {"ok": True, "attempts": 2, "result": {"stats": {"valid": True, "solids": 1, "volume": 1000.0, "size": [10, 10, 10]}}}
+
+    monkeypatch.setattr(codegen_llm, "generate", fake)
+    out = eg.make_code_builder(tmp_path, llm=lambda m: "")("cube")
+    assert out.completed and out.retries == 1 and out.size_mm == [10, 10, 10]

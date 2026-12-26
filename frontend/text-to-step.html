@@ -7,24 +7,24 @@
 <meta name="description" content="Describe a part, preview it free, then generate a STEP file in the NitoCAD Workspace. STEP carries exact B-rep geometry that opens in other CAD tools.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;1,9..144,500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..700&display=swap" rel="stylesheet">
 <style>
-  :root{--ink:#1C1C1E;--ink-soft:#5E5E63;--orange:#1C1C1E;--dot:#E8601C;--orange-deep:#0E0E10;--paper:#FAFAF8;--fog:#F0F0EE;--line:#E3E3E0;--radius:14px;--ok:#13A57D;--bad:#B3261E;}
+  :root{--ink:#0d1729;--ink-soft:#44597f;--orange:#0d1729;--dot:#4cc38a;--orange-deep:#0d1729;--paper:#eef3fb;--fog:#eef3fb;--line:#cfd9ea;--radius:14px;--ok:#4cc38a;--bad:#f2b04b;}
   *{box-sizing:border-box;}
-  body{margin:0;background:var(--paper);color:var(--ink);font-family:'IBM Plex Sans',sans-serif;-webkit-font-smoothing:antialiased;line-height:1.7;}
+  body{margin:0;background:var(--paper);color:var(--ink);font-family:'Archivo',sans-serif;-webkit-font-smoothing:antialiased;line-height:1.7;}
   a{color:var(--orange-deep);}
-  h1,h2,h3{font-family:'Fraunces',serif;font-weight:700;margin:0;color:var(--ink);line-height:1.2;}
+  h1,h2,h3{font-family:'Archivo',serif;font-weight:700;margin:0;color:var(--ink);line-height:1.2;}
   .wrap{max-width:860px;margin:0 auto;padding:0 28px;}
   :focus-visible{outline:2px solid var(--orange-deep);outline-offset:3px;}
   .sp-head{border-bottom:1px solid var(--line);}
   .sp-head .wrap{display:flex;align-items:center;justify-content:space-between;height:72px;max-width:1080px;}
-  .logo{font-family:'Fraunces',serif;font-style:italic;font-weight:500;font-size:1.5rem;text-decoration:none;color:var(--ink);}
+  .logo{font-family:'Archivo',serif;font-style:italic;font-weight:500;font-size:1.5rem;text-decoration:none;color:var(--ink);}
   .logo span{color:var(--dot);}
   .sp-nav{display:flex;gap:24px;align-items:center;}
   .sp-nav a{text-decoration:none;color:var(--ink-soft);font-size:.92rem;font-weight:500;}
   .sp-nav a:hover{color:var(--ink);}
   .btn{display:inline-flex;align-items:center;padding:11px 20px;border-radius:999px;font-weight:600;font-size:.92rem;text-decoration:none;border:1.5px solid transparent;}
-  .btn-primary{background:var(--orange);color:#fff !important;}
+  .btn-primary{background:var(--orange);color:#ffffff !important;}
   .btn-ghost{border-color:var(--ink);color:var(--ink);}
   article{padding:56px 0 72px;}
   article h1{font-size:2.4rem;margin-bottom:18px;}
@@ -36,9 +36,9 @@
   .tbl{overflow-x:auto;border:1px solid var(--line);border-radius:var(--radius);margin:18px 0;}
   table{border-collapse:collapse;width:100%;min-width:560px;font-size:.95rem;}
   th,td{padding:12px 16px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top;}
-  thead th{background:var(--fog);font-family:'Fraunces',serif;}
+  thead th{background:var(--fog);font-family:'Archivo',serif;}
   tbody tr:last-child td{border-bottom:0;}
-  .pass{color:var(--ok);font-weight:700;}.fail{color:var(--bad);font-weight:700;}.unk{color:#8a6d00;font-weight:700;}
+  .pass{color:var(--ok);font-weight:700;}.fail{color:var(--bad);font-weight:700;}.unk{color:#815209;font-weight:700;}
   .note{border-left:3px solid var(--dot);padding:4px 0 4px 16px;margin:20px 0;color:var(--ink);}
   .cta{display:flex;gap:12px;flex-wrap:wrap;margin:32px 0 0;}
   .related{margin-top:48px;padding-top:20px;border-top:1px solid var(--line);}
@@ -66,11 +66,12 @@
 <meta name="twitter:image" content="https://nitocad.vercel.app/og-image.png">
 <!-- seo:end -->
 <script defer src="/_vercel/insights/script.js"></script>
+<link rel="stylesheet" href="brand.css">
 </head>
 <body>
 <header class="sp-head"><div class="wrap">
-<a href="index.html" class="logo">Nit<span>o</span>CAD</a>
-<nav class="sp-nav" aria-label="Site"><a href="index.html">Home</a><a href="pricing.html">Pricing</a><a href="exports.html">Exports</a><a href="whitepaper.html">White paper</a><a href="studio.html" class="btn btn-primary">Open the Workspace</a></nav>
+<a href="index.html" class="logo">Nito<span>CAD</span></a>
+<nav class="sp-nav" aria-label="Site"><a href="index.html">Home</a><a href="pricing.html">Pricing</a><a href="exports.html">Exports</a><a href="whitepaper.html">White paper</a><a href="workspace.html" class="btn btn-primary">Open the Workspace</a></nav>
 </div></header>
 <main><article><div class="wrap">
 <h1>Generate a STEP file from a text description</h1>

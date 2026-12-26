@@ -135,20 +135,6 @@ class TestCredits:
         )
         assert response.status_code == 402
 
-    def test_purchase_rejects_an_unknown_tier(self, client, wallet_session):
-        response = client.post(
-            "/credits/purchase",
-            json={"tx_hash": "0x" + "0" * 64, "tier": "not_a_real_tier"},
-            headers=wallet_session["auth_headers"],
-        )
-        assert response.status_code == 422
-
-    def test_purchase_requires_auth(self, client):
-        response = client.post(
-            "/credits/purchase", json={"tx_hash": "0x" + "0" * 64, "tier": "single"}
-        )
-        assert response.status_code == 401
-
 
 class TestRequestValidation:
     def test_blank_description_is_rejected_with_422(self, client, wallet_with_credits):

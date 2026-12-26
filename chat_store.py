@@ -437,7 +437,7 @@ def import_chat(user_id: str, chat: dict, *, owns_job: Callable[[str], bool], ma
         kept[old_id] = new["id"]
     for m in (chat.get("messages") or [])[:400]:
         role = m.get("role")
-        text = str(m.get("text") or m.get("content") or "")[:4000]
+        text = str(m.get("text") or m.get("content") or "")[:10000]
         if role not in ("user", "assistant") or not text:
             continue
         add_message(user_id, cid, role, text, part_id=kept.get(m.get("partId")), max_messages=400)

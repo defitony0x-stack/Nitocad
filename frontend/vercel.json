@@ -1,0 +1,7 @@
+{
+  "cleanUrls": true,
+  "redirects": [
+    { "source": "/studio", "destination": "/workspace", "permanent": true },
+    { "source": "/studio.html", "destination": "/workspace", "permanent": true }
+  ]
+}

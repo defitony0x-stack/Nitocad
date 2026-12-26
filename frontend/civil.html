@@ -2,7 +2,7 @@
 <html lang="en" data-theme="dark">
 <head>
 <meta name="robots" content="noindex, follow">
-<script>(function(){var e=/[?&]embed=1/.test(location.search);if(e)document.documentElement.classList.add("embed");else if(top===self){var n=location.pathname.split("/").pop().replace(".html","");location.replace("studio.html#tool="+n);}})();</script>
+<script>(function(){var e=/[?&]embed=1/.test(location.search);if(e)document.documentElement.classList.add("embed");else if(top===self){var n=location.pathname.split("/").pop().replace(".html","");location.replace("workspace.html#tool="+n);}})();</script>
 <style>html.embed header,html.embed footer,html.embed .topnav,html.embed nav.wrap{display:none!important}html.embed body{padding-top:0!important}</style>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -10,35 +10,35 @@
 <meta name="description" content="Terrain from survey points, alignments, earthworks quantities, drainage hydraulics and retaining wall checks.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;1,9..144,500&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..700&display=swap" rel="stylesheet">
 <style>
-  :root{--ink:#1C1C1E;--ink-soft:#5E5E63;--orange:#1C1C1E;--dot:#E8601C;--orange-deep:#0E0E10;--paper:#FAFAF8;--fog:#F0F0EE;--line:#E3E3E0;--ok:#13794f;--bad:#b3261e;--radius:12px;}
+  :root{--ink:#0d1729;--ink-soft:#44597f;--orange:#0d1729;--dot:#4cc38a;--orange-deep:#0d1729;--paper:#eef3fb;--fog:#eef3fb;--line:#cfd9ea;--ok:#236947;--bad:#f2b04b;--radius:12px;}
   *{box-sizing:border-box;}
-  body{margin:0;background:var(--paper);color:var(--ink);font-family:'IBM Plex Sans',sans-serif;-webkit-font-smoothing:antialiased;line-height:1.5;}
+  body{margin:0;background:var(--paper);color:var(--ink);font-family:'Archivo',sans-serif;-webkit-font-smoothing:antialiased;line-height:1.5;}
   a{color:var(--orange-deep);}
-  h1,h2,h3{font-family:'Fraunces',serif;font-weight:700;margin:0;}
-  .mono{font-family:'IBM Plex Mono',monospace;}
+  h1,h2,h3{font-family:'Archivo',serif;font-weight:700;margin:0;}
+  .mono{font-family:'Archivo',monospace;}
   .wrap{max-width:1080px;margin:0 auto;padding:0 20px;}
   header{border-bottom:1px solid var(--line);}
   header .wrap{display:flex;align-items:center;justify-content:space-between;height:64px;}
-  .logo{font-family:'Fraunces',serif;font-style:italic;font-size:1.4rem;text-decoration:none;color:var(--ink);}
+  .logo{font-family:'Archivo',serif;font-style:italic;font-size:1.4rem;text-decoration:none;color:var(--ink);}
   .logo span{color:var(--dot);}
   nav a{margin-left:18px;text-decoration:none;color:var(--ink-soft);font-size:.92rem;font-weight:500;}
   main{padding:28px 0 72px;}
   h1{font-size:2.1rem;margin-bottom:6px;}
   .lead{color:var(--ink-soft);font-weight:600;max-width:70ch;margin:0 0 18px;}
-  .banner{background:#fff6e5;border:1px solid #f0d9a8;border-radius:var(--radius);padding:12px 16px;font-size:.9rem;margin-bottom:18px;}
+  .banner{background:#eef3fb;border:1px solid #f8d5a0;border-radius:var(--radius);padding:12px 16px;font-size:.9rem;margin-bottom:18px;}
   .tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px;border-bottom:1px solid var(--line);}
-  .tabs button{background:none;border:0;border-bottom:3px solid transparent;padding:10px 14px;font:600 .95rem 'IBM Plex Sans',sans-serif;color:var(--ink-soft);cursor:pointer;}
+  .tabs button{background:none;border:0;border-bottom:3px solid transparent;padding:10px 14px;font:600 .95rem 'Archivo',sans-serif;color:var(--ink-soft);cursor:pointer;}
   .tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--orange);}
   .panel{display:none;} .panel.on{display:block;}
-  .card{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin-bottom:16px;}
+  .card{background:#ffffff;border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin-bottom:16px;}
   .card h3{font-size:1.15rem;margin-bottom:10px;}
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;}
   label{display:flex;flex-direction:column;font-size:.82rem;font-weight:600;color:var(--ink-soft);gap:4px;}
-  input,select,textarea{font:400 .95rem 'IBM Plex Sans',sans-serif;border:1px solid var(--line);border-radius:8px;padding:8px 10px;color:var(--ink);background:#fff;width:100%;}
-  textarea{font-family:'IBM Plex Mono',monospace;font-size:.82rem;min-height:130px;resize:vertical;}
-  .btn{display:inline-flex;align-items:center;padding:10px 18px;border-radius:999px;border:1.5px solid var(--orange);background:var(--orange);color:#fff;font:600 .9rem 'IBM Plex Sans',sans-serif;cursor:pointer;}
+  input,select,textarea{font:400 .95rem 'Archivo',sans-serif;border:1px solid var(--line);border-radius:8px;padding:8px 10px;color:var(--ink);background:#ffffff;width:100%;}
+  textarea{font-family:'Archivo',monospace;font-size:.82rem;min-height:130px;resize:vertical;}
+  .btn{display:inline-flex;align-items:center;padding:10px 18px;border-radius:999px;border:1.5px solid var(--orange);background:var(--orange);color:#ffffff;font:600 .9rem 'Archivo',sans-serif;cursor:pointer;}
   .btn.ghost{background:transparent;color:var(--ink);border-color:var(--ink);}
   .btn:disabled{opacity:.5;cursor:wait;}
   .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;align-items:center;}
@@ -50,12 +50,12 @@
   .scroll{overflow-x:auto;max-height:340px;overflow-y:auto;}
   .kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px 18px;}
   .kv div{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:4px 0;font-size:.9rem;gap:10px;}
-  .kv b{font-family:'IBM Plex Mono',monospace;font-weight:500;}
+  .kv b{font-family:'Archivo',monospace;font-weight:500;}
   .pass{color:var(--ok);font-weight:700;} .fail{color:var(--bad);font-weight:700;} .info{color:var(--ink-soft);font-weight:700;}
-  .err{background:#fdecea;border:1px solid #f5c2bd;color:#7a1c14;border-radius:8px;padding:10px 12px;font-size:.9rem;}
-  .warn{background:#fff6e5;border:1px solid #f0d9a8;border-radius:8px;padding:8px 12px;font-size:.88rem;margin-top:8px;}
+  .err{background:#eef3fb;border:1px solid #fae0b8;color:#84540a;border-radius:8px;padding:10px 12px;font-size:.9rem;}
+  .warn{background:#eef3fb;border:1px solid #f8d5a0;border-radius:8px;padding:8px 12px;font-size:.88rem;margin-top:8px;}
   .note{color:var(--ink-soft);font-size:.85rem;margin-top:8px;}
-  svg.chart{width:100%;height:auto;background:#fff;border:1px solid var(--line);border-radius:8px;}
+  svg.chart{width:100%;height:auto;background:#ffffff;border:1px solid var(--line);border-radius:8px;}
   details{margin-bottom:14px;} summary{cursor:pointer;font-weight:600;}
   #gate{display:none;text-align:center;padding:60px 0;}
   @media(max-width:700px){h1{font-size:1.6rem;} nav a:not(:last-child){display:none;}}
@@ -77,13 +77,14 @@
 <meta name="twitter:image" content="https://nitocad.vercel.app/og-image.png">
 <!-- seo:end -->
 <script defer src="/_vercel/insights/script.js"></script>
+<link rel="stylesheet" href="brand.css">
 </head>
 <body>
-<header><div class="wrap"><a href="index.html" class="logo">Nit<span>o</span>CAD</a>
-<nav><a href="studio.html">Workspace</a><a href="pricing.html">Pricing</a><a href="aerospace.html">Aerospace</a><a href="exports.html">Exports</a></nav></div></header>
+<header><div class="wrap"><a href="index.html" class="logo">Nito<span>CAD</span></a>
+<nav><a href="workspace.html">Workspace</a><a href="pricing.html">Pricing</a><a href="aerospace.html">Aerospace</a><a href="exports.html">Exports</a></nav></div></header>
 
 <main><div class="wrap">
-  <div id="gate"><h2>Sign in to use the civil tools</h2><p class="lead" style="margin:10px auto 18px">They use your NitoCAD account, and they are free.</p><a class="btn" href="studio.html">Sign in through Workspace</a></div>
+  <div id="gate"><h2>Sign in to use the civil tools</h2><p class="lead" style="margin:10px auto 18px">They use your NitoCAD account, and they are free.</p><a class="btn" href="workspace.html">Sign in through Workspace</a></div>
 
   <div id="app">
     <h1>Civil tools</h1>
@@ -282,9 +283,9 @@ function chart(series, xlabel, ylabel) {
   const lines = series.map((s) => `<polyline fill="none" stroke="${s.color}" stroke-width="2" points="${s.pts.map((p) => X(p[0]).toFixed(1) + "," + Y(p[1]).toFixed(1)).join(" ")}"/>`).join("");
   const legend = series.map((s, i) => `<text x="${P + 6 + i * 150}" y="14" font-size="11" fill="${s.color}">${esc(s.name)}</text>`).join("");
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(ylabel)} against ${esc(xlabel)}">
-    <line x1="${P}" y1="${H - P + 8}" x2="${W - 10}" y2="${H - P + 8}" stroke="#999"/><line x1="${P}" y1="4" x2="${P}" y2="${H - P + 8}" stroke="#999"/>
-    <text x="${P}" y="${H - 8}" font-size="10" fill="#666">${f(x0, 0)}</text><text x="${W - 40}" y="${H - 8}" font-size="10" fill="#666">${f(x1, 0)} ${esc(xlabel)}</text>
-    <text x="2" y="${Y(y1) + 4}" font-size="10" fill="#666">${f(y1, 1)}</text><text x="2" y="${Y(y0) + 4}" font-size="10" fill="#666">${f(y0, 1)}</text>${lines}${legend}</svg>`;
+    <line x1="${P}" y1="${H - P + 8}" x2="${W - 10}" y2="${H - P + 8}" stroke="#6b7fa6"/><line x1="${P}" y1="4" x2="${P}" y2="${H - P + 8}" stroke="#6b7fa6"/>
+    <text x="${P}" y="${H - 8}" font-size="10" fill="#44597f">${f(x0, 0)}</text><text x="${W - 40}" y="${H - 8}" font-size="10" fill="#44597f">${f(x1, 0)} ${esc(xlabel)}</text>
+    <text x="2" y="${Y(y1) + 4}" font-size="10" fill="#44597f">${f(y1, 1)}</text><text x="2" y="${Y(y0) + 4}" font-size="10" fill="#44597f">${f(y0, 1)}</text>${lines}${legend}</svg>`;
 }
 function busy(btn, on) { btn.disabled = on; }
 async function run(btn, out, fn) {
@@ -369,7 +370,7 @@ $("btnAlign").onclick = () => run($("btnAlign"), $("o-road"), async () => {
   const r = await call("/civil/alignment", "POST", { ...a, station_interval_m: num("t_int"), lane_width_m: num("t_lane"), crossfall_pct: num("t_cf"), criteria: criteria() });
   if (r.error) return fail(r);
   const st = r.data.stations;
-  return alignView(r.data) + "<h3 style='margin-top:14px'>Design profile</h3>" + chart([{ name: "Design level (m)", color: "#1C1C1E", pts: st.map((s) => [s.station, s.design_z]) }], "station (m)", "level") +
+  return alignView(r.data) + "<h3 style='margin-top:14px'>Design profile</h3>" + chart([{ name: "Design level (m)", color: "#0d1729", pts: st.map((s) => [s.station, s.design_z]) }], "station (m)", "level") +
     "<h3 style='margin-top:14px'>Stations</h3>" + table(["Station", "Easting", "Northing", "Bearing", "Design level", "Grade %"], st.map((s) => [f(s.station, 1), f(s.x, 2), f(s.y, 2), f(s.bearing_deg, 2), f(s.design_z, 3), f(s.grade_pct, 2)]));
 });
 $("btnEarth").onclick = () => run($("btnEarth"), $("o-road"), async () => {
@@ -389,8 +390,8 @@ $("btnEarth").onclick = () => run($("btnEarth"), $("o-road"), async () => {
     ["Carriageway area (m2)", f(q.carriageway_area_m2, 0)], ["Shoulder area (m2)", f(q.shoulder_area_m2, 0)], ["Kerb length (m)", f(q.kerb_length_m, 0)],
     ["Topsoil strip area (m2)", f(q.topsoil_strip_area_m2, 0)], ["Topsoil strip volume (m3)", f(q.topsoil_strip_volume_m3, 0)]]) +
     warns(d.warnings) + warns(d.survey.warnings) + "<h3 style='margin-top:14px'>Pavement layers</h3>" + table(["Layer", "Thickness (m)", "Volume (m3)"], layers) +
-    "<h3 style='margin-top:14px'>Ground and formation</h3>" + chart([{ name: "Ground (m)", color: "#5E5E63", pts: st.map((s) => [s.station, s.ground_z]) }, { name: "Formation (m)", color: "#1C1C1E", pts: st.map((s) => [s.station, s.formation_z]) }], "station (m)", "level") +
-    "<h3 style='margin-top:14px'>Mass haul ordinate</h3>" + chart([{ name: "Cumulative cut minus fill (m3)", color: "#13794f", pts: st.map((s) => [s.station, s.mass_ordinate_m3]) }], "station (m)", "volume") +
+    "<h3 style='margin-top:14px'>Ground and formation</h3>" + chart([{ name: "Ground (m)", color: "#44597f", pts: st.map((s) => [s.station, s.ground_z]) }, { name: "Formation (m)", color: "#0d1729", pts: st.map((s) => [s.station, s.formation_z]) }], "station (m)", "level") +
+    "<h3 style='margin-top:14px'>Mass haul ordinate</h3>" + chart([{ name: "Cumulative cut minus fill (m3)", color: "#236947", pts: st.map((s) => [s.station, s.mass_ordinate_m3]) }], "station (m)", "volume") +
     "<h3 style='margin-top:14px'>Sections</h3>" + table(["Station", "Ground", "Formation", "Cut area", "Fill area", "Cut vol", "Fill vol", "Catch L", "Catch R"],
       st.map((s) => [f(s.station, 1), f(s.ground_z, 2), f(s.formation_z, 2), f(s.cut_area_m2, 2), f(s.fill_area_m2, 2), f(s.cut_volume_m3, 1), f(s.fill_volume_m3, 1), f(s.left_catch_offset_m, 1), f(s.right_catch_offset_m, 1)])) +
     `<p class="note">Volumes use the average end area method on ${esc(d.assumptions.volume_method === "average end area" ? "section" : "")} sections. Side drains are not modelled.</p>` + findings(d.checks);

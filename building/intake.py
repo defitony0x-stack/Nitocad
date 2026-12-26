@@ -80,6 +80,10 @@ def spec_from_counts(c: dict[str, Any]) -> tuple[list[dict[str, Any]], list[str]
             lvl.append({"type": "bathroom"})
             assumptions.append("A bathroom was added to an upper floor that had none")
     assumptions.append("Rooms were distributed over the floors by a standard pattern (living areas below, bedrooms above)")
+    typical = [r for r in rooms_up if r]
+    if typical and len(typical) < upper_n:
+        rooms_up = [r or [dict(x) for x in typical[i % len(typical)]] for i, r in enumerate(rooms_up)]
+        assumptions.append("Floors with no rooms of their own repeat the layout of the other upper floors")
     return [{"rooms": ground}] + [{"rooms": r} for r in rooms_up if r], assumptions
 
 
@@ -99,7 +103,7 @@ def parse_description(text: str) -> dict[str, Any]:
         levels = 1
         assumptions.append("One storey (the number of floors was not stated)")
         questions.append("How many floors should the building have?")
-    levels = max(1, min(levels, 4))
+    levels = max(1, min(levels, 60))
 
     beds = _count(t, r"bed(?:room)?s?")
     master = _has(t, r"master|ensuite")

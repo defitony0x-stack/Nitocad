@@ -21,6 +21,8 @@ for what is covered.
 """
 from __future__ import annotations
 
+import part_naming as PN
+
 import ast
 import json
 import math
@@ -171,8 +173,9 @@ def validate_spec(spec: Any, catalog: dict[str, dict[str, Any]] | None = None
                 ok = _is_num(val) and val >= 0
             elif isinstance(default, str):
                 ok = isinstance(val, str)
-            else:  # unknown default: accept any finite scalar
-                ok = isinstance(val, (str, bool)) or (_is_num(val))
+            else:  # unknown or list default: accept a finite scalar, or a short list of finite numbers (crank phase angles)
+                ok = (isinstance(val, (str, bool)) or _is_num(val)
+                      or (isinstance(val, list) and 0 < len(val) <= 64 and all(_is_num(x) for x in val)))
             if not ok:
                 errors.append(f"{label}: parameter {key!r} has an invalid value {val!r} "
                               f"(expected like {default!r}).")
@@ -229,7 +232,7 @@ def planner_system_prompt(catalog: dict[str, dict[str, Any]] | None = None) -> s
         "(defaults shown; omit a parameter to keep its default).\n"
         "- Each part's local axis is +Z (shafts, tubes and plates extrude along +Z from their origin); "
         "use rotation to orient them.\n"
-        "- name: unique lowercase snake_case. "
+        "- name: unique lowercase snake_case. " + PN.RULE + " "
         + (f"Maximum {MAX_PARTS} parts. " if MAX_PARTS is not None else "")
         + "Parts must not overlap each other except where a fit is intended "
         "(shaft through bearing bore: bore diameter equal to shaft diameter).\n"

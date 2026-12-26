@@ -157,10 +157,10 @@ function chart(points) {
   const W = 640, H = 200, P = 40, xs = points.map((p) => p[0]), ys = points.map((p) => p[1]);
   const x0 = Math.min(...xs), x1 = Math.max(...xs) || 1, y0 = Math.min(...ys, 0), y1 = Math.max(...ys, 100);
   const X = (x) => P + (x - x0) / (x1 - x0 || 1) * (W - P - 10), Y = (y) => H - P + 8 - (y - y0) / (y1 - y0 || 1) * (H - P - 4);
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Material kept against iteration"><line x1="${P}" y1="${H - P + 8}" x2="${W - 10}" y2="${H - P + 8}" stroke="#999"/><line x1="${P}" y1="4" x2="${P}" y2="${H - P + 8}" stroke="#999"/>` +
-    `<polyline fill="none" stroke="#E8601C" stroke-width="2" points="${points.map((p) => X(p[0]).toFixed(1) + "," + Y(p[1]).toFixed(1)).join(" ")}"/>` +
-    `<text x="${P}" y="${H - 8}" font-size="10" fill="#666">iteration 1</text><text x="${W - 70}" y="${H - 8}" font-size="10" fill="#666">${x1}</text><text x="2" y="${Y(y1) + 4}" font-size="10" fill="#666">${A.fmt(y1, 0)} %</text><text x="2" y="${Y(y0) + 4}" font-size="10" fill="#666">${A.fmt(y0, 0)} %</text>` +
-    `<text x="${P + 6}" y="14" font-size="11" fill="#E8601C">material kept (%)</text></svg>`;
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Material kept against iteration"><line x1="${P}" y1="${H - P + 8}" x2="${W - 10}" y2="${H - P + 8}" stroke="#6b7fa6"/><line x1="${P}" y1="4" x2="${P}" y2="${H - P + 8}" stroke="#6b7fa6"/>` +
+    `<polyline fill="none" stroke="#4cc38a" stroke-width="2" points="${points.map((p) => X(p[0]).toFixed(1) + "," + Y(p[1]).toFixed(1)).join(" ")}"/>` +
+    `<text x="${P}" y="${H - 8}" font-size="10" fill="#44597f">iteration 1</text><text x="${W - 70}" y="${H - 8}" font-size="10" fill="#44597f">${x1}</text><text x="2" y="${Y(y1) + 4}" font-size="10" fill="#44597f">${A.fmt(y1, 0)} %</text><text x="2" y="${Y(y0) + 4}" font-size="10" fill="#44597f">${A.fmt(y0, 0)} %</text>` +
+    `<text x="${P + 6}" y="14" font-size="11" fill="#4cc38a">material kept (%)</text></svg>`;
 }
 
 function showResult(result) {

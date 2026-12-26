@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 
 const SRC = fs.readFileSync(new URL('../../frontend/studio.js', import.meta.url), 'utf8');
-const HTML = fs.readFileSync(new URL('../../frontend/studio.html', import.meta.url), 'utf8');
+const HTML = fs.readFileSync(new URL('../../frontend/workspace.html', import.meta.url), 'utf8');
 const VIEWER = fs.readFileSync(new URL('../../frontend/exploded.html', import.meta.url), 'utf8');
 
 function grab(name) {

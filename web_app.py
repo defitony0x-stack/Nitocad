@@ -1,6 +1,7 @@
 """
 Enhanced web interface with 3D preview.
 """
+import asyncio
 import hashlib
 import hmac
 import json
@@ -21,13 +22,18 @@ from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
 
 import db
+import engine_config
 from a2mcp.server import mcp_app, mcp_app_gated
-from a2mcp_botchain.server import mcp_app as mcp_app_botchain
-import botchain_pay
 import admin_stats
+import build_jobs
 import chat_api
+import codegen_api
+import codegen_store
 import vehicle_api
 import civil_api
+import fea_api
+import shipping_api
+import automation_api
 import file_api
 import pcb_api
 import chat_store
@@ -53,6 +59,11 @@ async def lifespan(app: FastAPI):
     db.init_db()
     chat_store.configure(db.get_conn)
     chat_store.init_tables()
+    build_jobs.configure(db.get_conn)
+    build_jobs.init_tables()
+    codegen_store.configure(db.get_conn)
+    codegen_store.init_tables()
+    chat_router.resume_jobs(asyncio.get_running_loop())
     logger.info(
         "starting nitocad api",
         extra={"environment": settings.ENVIRONMENT, "r2_configured": settings.r2_configured},
@@ -66,12 +77,16 @@ async def lifespan(app: FastAPI):
     # running for the lifetime of the app (this is what makes /mcp actually
     # answer instead of 404) - the plain @app.on_event("startup") hook this
     # replaced doesn't provide that; a lifespan context manager is required.
-    # Two mounted fastmcp apps now (/mcp for OKX/X Layer, /mcp-bot for BOT
-    # Chain) - both lifespans need to be active for the app's lifetime, so
-    # they're nested rather than picking one.
-    async with mcp_app.lifespan(app):
-        async with mcp_app_botchain.lifespan(app):
+    # Automation engine: resumes any run that was in progress when the server last stopped. See automation_api.py.
+    _automation = globals().get("automation_router")
+    if _automation is not None:
+        _automation.engine.start()
+    try:
+        async with mcp_app.lifespan(app):
             yield
+    finally:
+        if _automation is not None:
+            _automation.engine.stop()
     logger.info("shutting down nitocad api")
 
 
@@ -96,15 +111,6 @@ register_exception_handlers(app)
 # Supersedes mcp-gateway/ (the Node service) - see that file's deprecation
 # note.
 app.mount("/mcp", mcp_app_gated)
-
-# BOT Chain agent-to-agent mount - separate payment rail from the OKX/X
-# Layer listing above (native BOT, manually verified via botchain_pay.py,
-# not OKX's Payment SDK), so it gets its own mount rather than sharing
-# /mcp. No gate wrapper here - payment is verified inside each tool
-# handler itself (see a2mcp_botchain/server.py's module docstring for why
-# that's the right shape for a pay-then-prove-it flow instead of an
-# HTTP-402-negotiation flow).
-app.mount("/mcp-bot", mcp_app_botchain)
 
 # The static demo frontend deploys separately (Vercel/Netlify, no build
 # step - see README) and calls this API cross-origin, same split as
@@ -163,7 +169,7 @@ async def request_context_middleware(request: Request, call_next):
 generator = CADGenerator()
 
 class GenerateRequest(BaseModel):
-    description: str = Field(..., min_length=1, max_length=4000)
+    description: str = Field(..., min_length=1, max_length=10000)
     # None = auto (server decides based on key availability - see
     # deepseek_parser.parse_description). True/False force one path
     # explicitly. The public demo frontend sends neither, relying on auto.
@@ -182,7 +188,7 @@ class GenerateRequest(BaseModel):
     formats: list[str] | None = None
     # tx_hash removed here - /generate no longer takes a payment
     # directly. It now spends 1 credit (db.consume_credit) from the
-    # signed-in wallet's balance instead - see POST /credits/purchase
+    # signed-in wallet's balance instead - see the pricing page (POST /billing/topup)
     # to top that balance up, and wallet_auth.py for how the wallet
     # itself gets identified (a session, not an API key).
 
@@ -198,7 +204,7 @@ class PreviewRequest(BaseModel):
     """POST /preview - free, no wallet, no signed-in session, STL-only.
     See that route's docstring for why it forces the fallback parser and
     why the resulting job isn't later upgradeable to a paid export."""
-    description: str = Field(..., min_length=1, max_length=4000)
+    description: str = Field(..., min_length=1, max_length=10000)
 
     @field_validator("description")
     @classmethod
@@ -325,6 +331,7 @@ async def config_auth():
     return {
         "google_client_id": settings.GOOGLE_OAUTH_CLIENT_ID,
         "google_signin_enabled": bool(settings.GOOGLE_OAUTH_CLIENT_ID),
+        "signup_bonus_credits": int(settings.EMAIL_SIGNUP_BONUS_CREDITS),
     }
 
 
@@ -351,25 +358,6 @@ async def auth_logout(wallet: Annotated[dict, Depends(wallet_auth.get_current_wa
 # underneath. Requires a wallet session (not an API key) - this is the
 # new /generate's identity path, see that endpoint below.
 
-def _credit_tiers() -> dict[str, tuple]:
-    """tier name -> (price_bot, credits_granted). A function, not a
-    module-level constant, so it always reads the current
-    botchain_pay.* values (tests / different environments can patch
-    those) rather than freezing them at import time."""
-    return {
-        "single": (botchain_pay.CREDIT_PRICE_BOT, 1),
-        "pack_1000": (botchain_pay.PACK_1000_PRICE_BOT, settings.BOTCHAIN_PACK_1000_CREDITS),
-        "pack_10000": (botchain_pay.PACK_10000_PRICE_BOT, settings.BOTCHAIN_PACK_10000_CREDITS),
-    }
-
-
-class CreditsPurchaseRequest(BaseModel):
-    tx_hash: str
-    tier: str  # "single" | "pack_1000" | "pack_10000" - validated below,
-    # not with Literal[...], so an unrecognized tier gets this endpoint's
-    # own clear 422 message rather than FastAPI's generic enum error.
-
-
 @app.get("/credits/balance")
 async def credits_balance(wallet: Annotated[dict, Depends(wallet_auth.get_current_wallet)]):
     balance = db.get_credit_balance(wallet["wallet_address"])
@@ -388,60 +376,6 @@ async def credits_balance(wallet: Annotated[dict, Depends(wallet_auth.get_curren
         # replacement for it, so a high-balance pay-as-you-go wallet
         # keeps the access it already had.
         "prompt_refine_eligible": subscribed or balance >= settings.BULK_TIER_CREDIT_THRESHOLD,
-    }
-
-
-@app.post("/credits/purchase")
-@limiter.limit(settings.RATE_LIMIT_GENERATE)
-async def credits_purchase(
-    request: Request,
-    body: CreditsPurchaseRequest,
-    wallet: Annotated[dict, Depends(wallet_auth.get_current_wallet)],
-):
-    """Verifies a payment at the declared tier's exact price and credits
-    the signed-in wallet accordingly. expected_sender is the signed-in
-    wallet, not left open - otherwise anyone could grab someone else's
-    qualifying tx_hash off-chain (chain data is public) and credit
-    their own account with it instead. See botchain_pay.py's module
-    docstring for the same reasoning applied to /generate and
-    /export."""
-    tiers = _credit_tiers()
-    if body.tier not in tiers:
-        raise HTTPException(
-            status_code=422,
-            detail=f"Unknown tier {body.tier!r} - must be one of {sorted(tiers)}.",
-        )
-    price_bot, credits_granted = tiers[body.tier]
-
-    try:
-        botchain_pay.verify_and_record_payment(
-            body.tx_hash,
-            purpose=f"credits_{body.tier}",
-            min_amount_bot=price_bot,
-            user_id=wallet["wallet_address"],
-            expected_sender=wallet["wallet_address"],
-        )
-    except PaymentError as exc:
-        raise HTTPException(status_code=402, detail=exc.message) from exc
-
-    new_balance = db.add_credits(wallet["wallet_address"], credits_granted)
-    bonus_granted = db.claim_signup_bonus(wallet["wallet_address"], qualifying_payment_id=body.tx_hash)
-    if bonus_granted:
-        new_balance = db.get_credit_balance(wallet["wallet_address"])
-    logger.info(
-        "credits purchased",
-        extra={
-            "wallet_address": wallet["wallet_address"],
-            "tier": body.tier,
-            "credits_granted": credits_granted,
-            "signup_bonus_granted": bonus_granted,
-        },
-    )
-    return {
-        "wallet_address": wallet["wallet_address"],
-        "credits_granted": credits_granted,
-        "balance": new_balance,
-        "signup_bonus_granted": bonus_granted,
     }
 
 
@@ -719,7 +653,7 @@ async def prompt_refine_chat(
             detail=(
                 f"Prompt refinement is available to wallets holding at least "
                 f"{settings.BULK_TIER_CREDIT_THRESHOLD} credits (you have {balance}). "
-                "Buy a credit pack via POST /credits/purchase to unlock it."
+                "Buy a credit pack via the pricing page (POST /billing/topup) to unlock it."
             ),
         )
     if not settings.DEEPSEEK_API_KEY:
@@ -835,17 +769,7 @@ async def get_chain_config():
         "chain_name": "BOT Chain Testnet" if settings.BOTCHAIN_ENVIRONMENT == "testnet" else "BOT Chain",
         "rpc_url": settings.botchain_rpc_url,
         "explorer_url": settings.botchain_explorer_url,
-        "currency_symbol": "BOT",
-        # Credits pricing - see POST /credits/purchase and config.py's
-        # own comment on why the two packs share a per-credit rate.
-        # (key_issue_price_bot / per_call_price_bot used to live here -
-        # removed along with the API-key system they priced; nothing
-        # charges those amounts anymore, see botchain_pay.py.)
-        "credit_price_bot": float(botchain_pay.CREDIT_PRICE_BOT),
-        "pack_1000_price_bot": float(botchain_pay.PACK_1000_PRICE_BOT),
-        "pack_1000_credits": settings.BOTCHAIN_PACK_1000_CREDITS,
-        "pack_10000_price_bot": float(botchain_pay.PACK_10000_PRICE_BOT),
-        "pack_10000_credits": settings.BOTCHAIN_PACK_10000_CREDITS,
+        "currency_symbol": "BOT",     # wallet network for sign-in and design anchoring, no payments
         "bulk_tier_credit_threshold": settings.BULK_TIER_CREDIT_THRESHOLD,
         "anchor_enabled": _anchor_enabled(),
     }
@@ -1067,14 +991,12 @@ async def root():
                 </div>
                 <br>
                 <button onclick="previewFree()" id="previewBtn" style="background:#6c757d;">Preview (Free, STL only)</button>
-                <button onclick="generate()" id="generateBtn">Generate + Pay in BOT</button>
+                <button onclick="generate()" id="generateBtn">Generate</button>
                 <p id="costNote" style="font-size:0.85rem;color:#6c757d;margin-top:6px;"></p>
                 <div style="margin-top:6px;">
-                    <button onclick="handleBuyCreditsClick('single')" style="background:#e9ecef;color:#212529;border:none;padding:6px 12px;border-radius:5px;cursor:pointer;font-size:0.8rem;margin-right:6px;">Buy 1 credit</button>
-                    <button onclick="handleBuyCreditsClick('pack_1000')" style="background:#e9ecef;color:#212529;border:none;padding:6px 12px;border-radius:5px;cursor:pointer;font-size:0.8rem;margin-right:6px;">Buy 1000 credits</button>
-                    <button onclick="handleBuyCreditsClick('pack_10000')" style="background:#e9ecef;color:#212529;border:none;padding:6px 12px;border-radius:5px;cursor:pointer;font-size:0.8rem;">Buy 10000 credits</button>
+                    <a href="/pricing.html" style="font-size:0.8rem;">Get more credits</a>
                 </div>
-                <p style="font-size:0.85rem;color:#6c757d;margin-top:6px;">Preview is free and unlimited detail-wise, but STL only and not exportable later - it's a fresh, separate job. Once you're happy with the description, use "Generate + Pay in BOT" for a version you can export to STEP/IGES/DXF/PDF.</p>
+                <p style="font-size:0.85rem;color:#6c757d;margin-top:6px;">Preview is free and unlimited detail-wise, but STL only and not exportable later - it's a fresh, separate job. Once you're happy with the description, use "Generate" for a version you can export to STEP/IGES/DXF/PDF.</p>
             </div>
             
             <div class="panel">
@@ -1235,25 +1157,6 @@ async def root():
                 }
             }
 
-            async function payBot(amountBot) {
-                const cfg = await getChainConfig();
-                const account = await connectWallet();
-                const valueWei = BigInt(Math.round(amountBot * 1e18));
-
-                const txHash = await window.ethereum.request({
-                    method: 'eth_sendTransaction',
-                    params: [{
-                        from: account,
-                        to: cfg.treasury_address,
-                        value: '0x' + valueWei.toString(16),
-                    }],
-                });
-                // txHash is returned the moment the user confirms in-wallet,
-                // not once mined - the backend's own confirmation check
-                // (botchain_pay.py) is what actually gates on it being real.
-                return txHash;
-            }
-
             // Replaces the old hasServiceKey/SERVICE_API_KEY/
             // ensureServiceKey model entirely - see the wallet sign-in
             // block above for identity, and db.py's wallet_credits
@@ -1277,60 +1180,16 @@ async def root():
                 const el = document.getElementById('costNote');
                 if (!el) return;
                 try {
-                    const cfg = await getChainConfig();
                     const session = getWalletSession();
-                    if (!session) {
-                        el.textContent = `Connect your wallet to generate. Each generation spends 1 credit (${cfg.credit_price_bot} BOT to buy one, or ${cfg.pack_1000_price_bot} BOT for ${cfg.pack_1000_credits}, ${cfg.pack_10000_price_bot} BOT for ${cfg.pack_10000_credits}).`;
-                        return;
-                    }
+                    if (!session) { el.textContent = 'Connect your wallet to generate.'; return; }
                     const balance = await fetchCreditsBalance();
                     if (balance === null) { el.textContent = ''; return; }
-                    el.textContent = balance > 0
-                        ? `You have ${balance} credit${balance === 1 ? '' : 's'}. Generating spends 1 - exports of that job are free after.`
-                        : `You have 0 credits. Buy 1 for ${cfg.credit_price_bot} BOT, or a pack (${cfg.pack_1000_price_bot} BOT for ${cfg.pack_1000_credits}, ${cfg.pack_10000_price_bot} BOT for ${cfg.pack_10000_credits}) below.`;
+                    el.textContent = `You have ${balance} credit${balance === 1 ? '' : 's'}.`;
                 } catch (err) {
                     el.textContent = '';
                 }
             }
 
-            // Buys credits at one of the three tiers - pays on-chain,
-            // then registers that payment against the signed-in
-            // wallet's balance. Same call for all three; only the tier
-            // and price differ.
-            async function buyCredits(tier, priceBot) {
-                const session = getWalletSession();
-                if (!session) throw new Error('Connect your wallet first.');
-                const resultDiv = document.getElementById('result');
-                resultDiv.innerHTML = `<div class="loading"><div class="spinner"></div><p>Waiting for payment: ${priceBot} BOT for credits...</p></div>`;
-                const txHash = await payBot(priceBot);
-                resultDiv.innerHTML = '<div class="loading"><div class="spinner"></div><p>Confirming purchase...</p></div>';
-                const resp = await fetch('/credits/purchase', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Authorization': 'Bearer ' + session.session_id,
-                    },
-                    body: JSON.stringify({ tx_hash: txHash, tier }),
-                });
-                const data = await resp.json();
-                if (!resp.ok) throw new Error(data.detail || 'Credit purchase failed.');
-                updateCostNote();
-                resultDiv.innerHTML = `<div class="loading"><p>Purchase complete - balance: ${data.balance} credits.</p></div>`;
-                return data.balance;
-            }
-
-            async function handleBuyCreditsClick(tier) {
-                try {
-                    if (!getWalletSession()) await signInWithWallet();
-                    const cfg = await getChainConfig();
-                    const priceBot = tier === 'single' ? cfg.credit_price_bot
-                        : tier === 'pack_1000' ? cfg.pack_1000_price_bot
-                        : cfg.pack_10000_price_bot;
-                    await buyCredits(tier, priceBot);
-                } catch (err) {
-                    alert('Purchase failed: ' + err.message);
-                }
-            }
 
               // ===== Mobile-safe downloads (same helper on every page) =====
               // Why: fetch()->blob-><a download>->revokeObjectURL() works on desktop but
@@ -1690,18 +1549,10 @@ async def root():
                     resultDiv.innerHTML = '<div class="loading"><div class="spinner"></div><p>Checking credits...</p></div>';
                     let balance = await fetchCreditsBalance();
                     if (balance === 0) {
-                        const buy = window.confirm(
-                            `You have 0 credits. Buy 1 for ${cfg.credit_price_bot} BOT to generate this part?\n\n` +
-                            `(For repeated use, ${cfg.pack_1000_price_bot} BOT gets you ${cfg.pack_1000_credits} credits, ` +
-                            `${cfg.pack_10000_price_bot} BOT gets you ${cfg.pack_10000_credits} - see the credit buttons below.)`
-                        );
-                        if (!buy) {
-                            resultDiv.innerHTML = '<p>Cancelled - no payment made.</p>';
-                            generateBtn.disabled = false;
-                            previewBtn.disabled = false;
-                            return;
-                        }
-                        balance = await buyCredits('single', cfg.credit_price_bot);
+                        resultDiv.innerHTML = '<p>You have no credits. <a href="/pricing.html">Get more</a></p>';
+                        generateBtn.disabled = false;
+                        previewBtn.disabled = false;
+                        return;
                     }
 
                     // Step 3: generate. No tx_hash, no per-call wallet
@@ -1900,7 +1751,7 @@ async def generate_cad(
     of an allowance if they're willing to spend a credit, at the cost
     of the daily cap not being a hard ceiling for wallets that also
     hold purchased credits. No API key, no per-call payment here
-    anymore - top up credits via POST /credits/purchase, or subscribe
+    anymore - top up credits via the pricing page (POST /billing/topup), or subscribe
     via POST /subscribe/checkout. This is the only cost for the whole
     job - see GET /export/{fmt}/{job_id}'s docstring. Rate-limited per
     IP (RATE_LIMIT_GENERATE, default 20/minute) - each call does real
@@ -1922,23 +1773,28 @@ async def generate_cad(
             body.api_key or _settings.DEEPSEEK_API_KEY
         ),
     )
-    if policy.decision == "reject":
+    if policy.decision == "reject" and not engine_config.code_first():
         raise HTTPException(status_code=422, detail=policy.reason)
 
-    charged_pool = db.charge_generation(wallet["wallet_address"])
+    # A person using their own API key pays the AI provider themselves.
+    charged_pool = (db.charge_generation if body.api_key else db.charge_build)(wallet["wallet_address"])
     if charged_pool is None:
         raise HTTPException(
             status_code=402,
             detail=(
                 f"Insufficient credits (balance: {db.get_credit_balance(wallet['wallet_address'])}). "
-                "Buy more via POST /credits/purchase, or subscribe via POST /subscribe/checkout."
+                "Buy more via the pricing page (POST /billing/topup), or subscribe via POST /subscribe/checkout."
             ),
         )
 
     # Force DeepSeek when policy requires it (AI-needed shapes on paid).
     effective_use_deepseek = True if policy.force_deepseek else body.use_deepseek
 
-    result = generator.generate_from_text(
+    from starlette.concurrency import run_in_threadpool
+
+    # In a worker thread: writing and building code takes long enough to stall every other request otherwise.
+    result = await run_in_threadpool(
+        generator.generate_from_text,
         body.description,
         use_deepseek=effective_use_deepseek,
         api_key=body.api_key,
@@ -1952,7 +1808,12 @@ async def generate_cad(
         # Nothing was delivered, so nothing is charged.
         try:
             db.refund_generation(wallet["wallet_address"], charged_pool)
-            result["error"] = (result.get("error") or "Generation failed") + " You were not charged."
+            try:
+                from failure_help import next_step
+                _step = next_step(result.get("error") or "Generation failed")
+            except Exception:  # noqa: BLE001 - help text must never hide the real error
+                _step = ""
+            result["error"] = (result.get("error") or "Generation failed") + (" " + _step if _step else "") + " You were not charged."
             job_id = result.get("job_id")
             if job_id:
                 try:
@@ -2757,18 +2618,30 @@ async def readyz():
     check the JSON body themselves."""
     checks = {"database": db.check_connection()}
     status_code = 200 if all(checks.values()) else 503
-    return JSONResponse(
-        status_code=status_code,
-        content=ReadinessResponse(status="ready" if all(checks.values()) else "degraded", checks=checks).model_dump(),
-    )
+    body = ReadinessResponse(status="ready" if all(checks.values()) else "degraded", checks=checks).model_dump()
+    # Informational only: never changes the status code, so a missing KiCad library cannot take the service out of rotation.
+    from pcb.footprints import missing_block_footprints
+    body["checks"]["pcb_footprint_library"] = not missing_block_footprints()
+    return JSONResponse(status_code=status_code, content=body)
 
 
 # CAD Studio chats: server-stored conversations. See chat_api.py.
-app.include_router(chat_api.build_router(generator=generator, limiter=limiter))
+chat_router = chat_api.build_router(generator=generator, limiter=limiter)
+app.include_router(chat_router)
 # Vehicle parts: summary, exploded view, package. See vehicle_api.py.
+# Code-first parts: generate, revise, rebuild, export. See codegen_api.py.
+app.include_router(codegen_api.build_router(limiter=limiter))
 app.include_router(vehicle_api.build_router(limiter=limiter))
 # Civil calculations (terrain, earthworks, hydraulics, walls). See civil_api.py.
 app.include_router(civil_api.build_router(limiter=limiter))
+# Finite-element analysis and topology optimization (needs gmsh + CalculiX). See fea_api.py.
+app.include_router(fea_api.build_router(limiter=limiter))
+# Shipping-crate study: crate pre-design, gauge verdicts and cost per orientation. See shipping_api.py.
+app.include_router(shipping_api.build_router(limiter=limiter))
+# Automation runs: durable workflows (dependency order, retries, approvals, PASS/FAIL/UNKNOWN evidence). See automation_api.py.
+automation_router = automation_api.build_router(limiter=limiter, generator=generator)
+app.include_router(automation_router)
+automation_api.install_validation_hints(app)
 # Owner-only usage metrics (signups, generations). Off until ADMIN_TOKEN is set. See admin_stats.py.
 app.include_router(admin_stats.build_router(limiter=limiter))
 # File upload and analysis for CAD Studio (STEP/IGES/BREP, PDF, images). See file_api.py.

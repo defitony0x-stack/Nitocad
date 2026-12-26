@@ -20,6 +20,7 @@ import math
 from typing import Any, Iterable
 from xml.sax.saxutils import escape
 
+import part_naming
 from assembly_checks import _overlap_amount
 
 BBox = dict
@@ -55,6 +56,7 @@ def explode(
     max_factor: float = 8.0,
     min_gap: float = MIN_GAP_MM,
     intended_contact: Iterable[tuple[str, str]] = (),
+    scales: dict[str, float] | None = None,
 ) -> dict[str, Any]:
     """Compute exploded offsets.
 
@@ -65,6 +67,9 @@ def explode(
     base_distance     the distance a part moves at factor 1.0 when it has an explicit direction
                       (default: 40% of the assembly's largest dimension)
     intended_contact  pairs allowed to stay overlapping (not reported as unseparated)
+    scales            {name: k} multiplies an explicit-direction part's distance (default 1). Parts that share a
+                      direction and sit inside one another (a door in its side panel) need different distances,
+                      or they move together and never separate.
     """
     if not boxes:
         return {"ok": False, "errors": ["no parts"], "offsets": {}, "boxes": {}}
@@ -89,7 +94,7 @@ def explode(
             continue
         explicit = _unit((directions or {}).get(n, ())) if (directions or {}).get(n) is not None else None
         if explicit is not None:
-            dirs[n], mag[n] = explicit, base
+            dirs[n], mag[n] = explicit, base * float((scales or {}).get(n, 1.0))
             continue
         c = _center(boxes[n])
         rad = tuple(c[i] - ref[i] for i in range(3))
@@ -229,6 +234,6 @@ def to_viewer_json(boxes: dict[str, BBox], result: dict[str, Any], title: str = 
     """The JSON that frontend/exploded.html loads (Load JSON button). Boxes only, in the assembled pose."""
     step = {n: i for i, n in enumerate(result.get("sequence", []))}
     return {"title": title, "parts": [
-        {"name": n, "min": list(b["min"]), "max": list(b["max"]),
+        {"name": n, "label": part_naming.readable(n), "min": list(b["min"]), "max": list(b["max"]),
          "offset": list(result["offsets"][n]), "step": step.get(n, i)}
         for i, (n, b) in enumerate(boxes.items())]}

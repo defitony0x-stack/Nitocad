@@ -67,6 +67,30 @@ class Settings(BaseSettings):
     RATE_LIMIT_CIVIL: str = "60/minute"
     CIVIL_MAX_SURVEY_POINTS: int = 3000
 
+    # Finite-element analysis and topology optimization (fea/, fea_api.py). Needs gmsh and CalculiX on the
+    # server; with either missing the routes answer 503 naming what is missing. No credit is charged.
+    RATE_LIMIT_FEA: str = "20/minute"
+    FEA_MAX_STEP_BYTES: int = 20 * 1024 * 1024
+    FEA_MAX_CONCURRENT: int = 1             # analyses solving at once (CPU heavy); the rest queue
+    FEA_MAX_ACTIVE_PER_USER: int = 2        # queued + running per account
+    FEA_SOLVE_TIMEOUT_SECONDS: int = 300    # one CalculiX run
+    FEA_JOB_MAX_SECONDS: int = 1800         # a whole job (a topology run is many solves)
+    FEA_JOB_TTL_SECONDS: int = 3600         # finished jobs are forgotten after this
+
+    # Shipping-crate study (shipping/, shipping_api.py): pure arithmetic, no external tools. No credit is charged.
+    RATE_LIMIT_SHIPPING: str = "30/minute"
+    SHIPPING_MAX_FILE_BYTES: int = 25 * 1024 * 1024
+
+    # Automation runs (automation/, automation_api.py): durable multi-step workflows with dependency order, retries,
+    # approvals and evidence. The engine charges nothing itself; a CAD_GENERATE task spends one generation like POST /generate.
+    RATE_LIMIT_AUTOMATION: str = "60/minute"
+    AUTOMATION_DB_PATH: str = ""            # empty = automation.db next to DB_PATH (on the persistent volume if DB_PATH is)
+    AUTOMATION_MAX_WORKERS: int = 2         # tasks running at once
+    AUTOMATION_MAX_ACTIVE_PER_USER: int = 3 # runs queued or running per account
+    RATE_LIMIT_AUTOMATION_PLAN: str = "10/hour"   # the workflow planner makes an AI call, so it is limited harder than the rest
+    AUTOMATION_PLANNER_MODEL: str | None = None   # defaults to DEEPSEEK_DEFAULT_MODEL
+    AUTOMATION_CODEGEN_TIMEOUT_SECONDS: float = 120.0   # one AI call that writes CAD code. The planner call is short and uses the normal AI timeouts; code is long and needs more
+
     # File upload and analysis in CAD Studio (STEP/IGES/BREP, PDF, images). Free for now,
     # so these limits are what protect the server and the vision model bill.
     FILE_MAX_UPLOAD_MB: int = 15
@@ -118,13 +142,13 @@ class Settings(BaseSettings):
     # plain number against the existing wallet_credits balance rather
     # than a new "how was this credit acquired" column: 100 credits is
     # comfortably more than anyone would realistically top up one credit
-    # at a time (BOTCHAIN_CREDIT_PRICE_BOT's use case), so it reads as
+    # at a time (single-credit buying), so it reads as
     # "clearly still sitting on a chunk of a pack_1000/pack_10000
     # purchase" without needing to track purchase provenance at all.
     BULK_TIER_CREDIT_THRESHOLD: int = 100
     PROMPT_REFINE_MODEL: str = "deepseek-v4-flash"
     PROMPT_REFINE_MAX_HISTORY_MESSAGES: int = 20
-    PROMPT_REFINE_MAX_MESSAGE_CHARS: int = 2000
+    PROMPT_REFINE_MAX_MESSAGE_CHARS: int = 10000
     # Own rate limit, separate from RATE_LIMIT_GENERATE - this costs real
     # DeepSeek tokens per call with no BOT payment attached to absorb
     # abuse the way /generate's payment requirement naturally does.
@@ -154,6 +178,15 @@ class Settings(BaseSettings):
     AI_MESSAGES_PER_DAY_PAID_BASIC: int = 0
     AI_MESSAGES_PER_DAY_PAID_PLUS: int = 0
     AI_MESSAGES_PER_DAY_PAID_ADVANCED: int = 0
+
+    # Background builds (build_jobs.py, chat_api.py): a studio turn runs as a saved job so a long
+    # build survives a closed tab. See CHANGES_questions_card_inspect_naming.md section 4.
+    BACKGROUND_BUILDS: bool = True              # false = every turn answers inside one request, as before
+    BACKGROUND_INLINE_WAIT_S: float = 20.0      # a quick answer still comes straight back; after this the browser shows progress
+    BACKGROUND_PLAN_BUDGET_S: float = 900.0     # planning time limit INSIDE a job (replaces VEHICLE_PLAN_TIME_BUDGET_S there)
+    BACKGROUND_JOB_MAX_S: float = 3600.0        # a job running longer than this is stopped
+    BACKGROUND_MAX_WORKERS: int = 2             # builds running at once in this process; the rest wait
+    BACKGROUND_MAX_ACTIVE_PER_USER: int = 3     # queued + running per person
     # Engine: no AI at all. The built-in rules parser reads the message and goes straight to
     # the CAD engine, so it costs us nothing to plan and has no message limit.
     GENERATE_CREDITS_ENGINE: int = 2
@@ -175,13 +208,21 @@ class Settings(BaseSettings):
     ANTHROPIC_API_KEY: str | None = None
     ANTHROPIC_MODEL: str = "claude-sonnet-5-5"
     AI_TIMEOUT_SECONDS: float = 30.0
+    AI_MAX_TOKENS: int = 1200           # reply cap for short planner calls (Claude)
+    CODEGEN_MAX_TOKENS: int = 16000     # a whole part file is long; the planner cap cut it off
+    CODEGEN_AI_TIMEOUT_SECONDS: float = 120.0
+    CODEGEN_MAX_AI_CALLS: int = 8             # per build or edit, stages and repairs included
+    FREE_EDITS_PER_MODEL: int = 3             # AI edits of a code-built model before edits are charged
+    # Usage pricing. Only applies when NITOCAD_PROVIDER_RATES is set; otherwise every build costs its flat price.
+    CODEGEN_USD_PER_CREDIT: float = 0.002     # about the least a plan credit earns
+    CODEGEN_MAX_CHARGE_MULTIPLE: int = 4      # a build never costs more than this many times its flat price
     CHAT_MAX_HISTORY_MESSAGES: int = 30
     CHAT_MAX_CHATS_PER_USER: int = 200
     # Pro and Max have no chat or project limit in practice. This is a guard against runaway
     # automation, far above anything a person reaches by hand.
     CHAT_MAX_CHATS_PAID: int = 10000
     CHAT_MAX_MESSAGES_PER_CHAT: int = 400
-    CHAT_MAX_MESSAGE_CHARS: int = 2000
+    CHAT_MAX_MESSAGE_CHARS: int = 10000
     CHAT_PLANNER_MODEL: str | None = None  # defaults to DEEPSEEK_DEFAULT_MODEL
 
     # --- Cloudflare R2 storage (optional; falls back to local disk) ----
@@ -198,16 +239,7 @@ class Settings(BaseSettings):
     OKX_PASSPHRASE: str | None = None
     PAY_TO_ADDRESS: str | None = None
 
-    # --- BOT Chain native-BOT payments (botchain_pay.py, a2mcp_botchain/) --
-    # Separate rail from OKX/x402 above - BOT Chain has no live AgentPay
-    # protocol yet (still roadmap per BOT Chain's own materials as of this
-    # writing), so this is a manual pay-to-treasury-then-prove-it-with-a-
-    # tx-hash flow, not an SDK integration.
-    #
-    # BOTCHAIN_ENVIRONMENT picks which of the two chain configs below is
-    # live - one switch controls both the frontend wallet prompt
-    # (/config/chain) and the backend verifier (botchain_pay._w3()), so
-    # they can't drift apart.
+    # --- BOT Chain network, used for wallet sign-in and anchoring design hashes. No payments. ---
     BOTCHAIN_ENVIRONMENT: Literal["testnet", "mainnet"] = "testnet"
     TREASURY_ADDRESS: str | None = None
 
@@ -225,12 +257,6 @@ class Settings(BaseSettings):
     BOTCHAIN_MAINNET_RPC_URL: str = "https://rpc.botchain.ai"
     BOTCHAIN_MAINNET_EXPLORER_URL: str = "https://scan.botchain.ai"
 
-    # BOTCHAIN_KEY_ISSUE_PRICE_BOT / BOTCHAIN_PER_CALL_PRICE_BOT removed -
-    # they priced the retired API-key system (5 BOT to mint a key, 0.2
-    # BOT per call). Nothing charges these anymore: /generate, /export,
-    # and a2mcp_botchain/server.py's MCP tools all spend prepaid credits
-    # instead (BOTCHAIN_CREDIT_PRICE_BOT and the two pack settings
-    # below). See db.py and wallet_auth.py's module docstrings.
     BOTCHAIN_CONFIRMATION_BLOCKS: int = 1
 
     # Free STL-only preview (/preview) - no wallet, no API key, no BOT
@@ -266,23 +292,6 @@ class Settings(BaseSettings):
     WALLET_NONCE_TTL_SECONDS: int = 600  # 10 minutes to complete the sign
     WALLET_SESSION_TTL_SECONDS: int = 7 * 24 * 3600  # 7 days
 
-    # --- Credits (replaces the old per-call BOT payment model) ------------
-    # /generate spends 1 credit per call (db.consume_credit) instead of
-    # demanding a fresh on-chain payment every time - see
-    # POST /credits/purchase. a2mcp_botchain/server.py's MCP tools use
-    # the exact same mechanism now too. All three numbers below buy
-    # credits the SAME underlying way, just different batch sizes:
-    # pay-as-you-go is "buy 1 credit, spend it immediately." The two
-    # packs intentionally have the identical per-credit price (1/1000 ==
-    # 10/10000 == 0.001 BOT/credit) - a consistent bulk rate, not an
-    # escalating discount - while single-credit purchases pay a 10x
-    # premium for not committing to volume. Exports remain free once a
-    # job exists - see GET /export/{fmt}/{job_id}'s docstring.
-    BOTCHAIN_CREDIT_PRICE_BOT: float = 0.01
-    BOTCHAIN_PACK_1000_PRICE_BOT: float = 1.0
-    BOTCHAIN_PACK_1000_CREDITS: int = 1000
-    BOTCHAIN_PACK_10000_PRICE_BOT: float = 10.0
-    BOTCHAIN_PACK_10000_CREDITS: int = 10000
 
     # --- BOT Chain USDT (stripe_pay.py's on-chain sibling) - BLOCKED ------
     # Deliberately left unset. Do NOT hardcode a USDT contract address
@@ -296,8 +305,6 @@ class Settings(BaseSettings):
     # which already cite ShieldGuard as corroboration for the RPC/chain-
     # id values, the same source should have this). Every USDT-paid
     # route stays unbuilt until this is set to something verified.
-    BOTCHAIN_USDT_CONTRACT_ADDRESS: str | None = None
-    BOTCHAIN_USDT_DECIMALS: int = 6  # standard for USDT on every chain it's bridged to
 
     # --- Subscription: Paystack (paystack_pay.py) --------------------------
     # Replaces Stripe as of this change - see the conversation that made

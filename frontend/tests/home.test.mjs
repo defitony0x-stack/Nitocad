@@ -85,7 +85,7 @@ test("home shows the greeting with a name, the prompt, examples, fields and the 
   assert.match(html, /Good morning, Anthony\./); assert.match(html, /What are we engineering today\?/);
   assert.match(html, /<textarea id="homeInput"/); assert.match(html, /data-home-send>Start designing/); assert.match(html, /data-home-attach>Attach a file/);
   assert.equal((html.match(/data-say="/g) || []).length, 4);
-  assert.equal((html.match(/data-home-seed="/g) || []).length, 5);
+  assert.equal((html.match(/data-home-seed="/g) || []).length, 0);
   assert.deepEqual([...html.matchAll(/data-home-nav="(\w+)"/g)].map((m) => m[1]).filter((v, i, a) => a.indexOf(v) === i).sort(), ["credits", "home", "projects", "templates"]);
   assert.match(html, /data-shape="bracket"/); assert.match(html, /Previews and changes are free/);
   assert.ok(!/credit balance|786/i.test(html), "no invented credit balance");
@@ -108,26 +108,19 @@ test("typed text survives a redraw", () => {
   assert.match(H.homeHtml(base({ typed: "gear with 24 teeth\nand a keyway" })), /<textarea[^>]*>gear with 24 teeth\nand a keyway<\/textarea>/);
 });
 
-test("the onboarding card shows until it is done, remembers choices and personalises", () => {
-  const fresh = H.homeHtml(base({ onboarding: { done: false, field: null, level: null } }));
-  assert.match(fresh, /Two quick questions/); assert.equal((fresh.match(/data-onb-field=/g) || []).length, 5); assert.equal((fresh.match(/data-onb-level=/g) || []).length, 3);
-  assert.equal((fresh.match(/data-onb-done/g) || []).length, 2);                                 // Skip and Done
-  const chosen = H.homeHtml(base({ onboarding: { done: false, field: "machine", level: "new" } }));
-  assert.match(chosen, /data-onb-field="machine"[^>]*>/); assert.match(chosen, /class="chip on" aria-pressed="true" data-onb-field="machine"/);
-  assert.match(chosen, /Wheelbarrow/); assert.match(chosen, /New to CAD\? Just say what it should do/);
-  const done = H.homeHtml(base({ onboarding: { done: true, field: "machine", level: "expert" } }));
-  assert.ok(!/Two quick questions/.test(done));
-  assert.match(done, /Wheelbarrow/); assert.match(done, /Be as exact as you like/);                // choices still personalise after it is dismissed
+test("no onboarding questions: Home goes straight to the prompt", () => {
+  const html = H.homeHtml(base({ onboarding: { done: false, field: null, level: null } }));
+  assert.ok(!/Two quick questions|data-onb-/.test(html));
 });
 
 test("AI chips show the app's own classes, mark the current one and disable the unavailable", () => {
   const tiers = [{ id: "basic", label: "Standard", on: true, usable: true, meta: "" }, { id: "plus", label: "Expert", on: false, usable: true, meta: "12 left today" }, { id: "advanced", label: "Expert Max", on: false, usable: false, meta: "Max" }];
   const html = H.homeHtml(base({ tiers }));
-  assert.match(html, /role="radio" aria-checked="true" class="chip on" data-home-tier="basic">Standard/);
+  assert.match(html, /aria-pressed="true" class="on" data-home-tier="basic">Standard/);
   assert.match(html, /data-home-tier="plus">Expert<small> 12 left today<\/small>/);
-  assert.match(html, /class="chip off" data-home-tier="advanced" aria-disabled="true">Expert Max/);
+  assert.match(html, /class=" off" data-home-tier="advanced" aria-disabled="true">Expert Max/);
   assert.ok(!/deepseek|qwen|gpt|claude/i.test(html), "providers are not named");
-  assert.ok(!/home-tiers/.test(H.homeHtml(base({ tiers: [] }))), "no AI row until the AI list has loaded");
+  assert.ok(!/home-ai/.test(H.homeHtml(base({ tiers: [] }))), "no AI row until the AI list has loaded");
 });
 
 test("recent projects render as openable rows, or a plain empty note", () => {
@@ -142,6 +135,6 @@ test("every data-home-* action in the markup is one studio.js handles", async ()
   const studio = fs.readFileSync(new URL("../frontend/studio.js", import.meta.url), "utf8");
   const html = H.homeHtml(base({ onboarding: { done: false, field: null, level: null }, tiers: [{ id: "t", label: "T", on: true, usable: true, meta: "" }], chats: [{ id: "c", title: "x", updatedAt: at(0), count: 1 }] }));
   const used = new Set([...html.matchAll(/ (data-(?:home|onb)-[a-z]+)/g)].map((m) => m[1]));
-  assert.ok(used.size >= 8, [...used].join());
+  assert.ok(used.size >= 4, [...used].join());
   for (const attr of used) assert.ok(studio.includes(`[${attr}]`), attr + " has a handler in studio.js");
 });

@@ -5,14 +5,15 @@ The AI never draws anything. It reads the chat and writes the part spec (convers
 and the CadQuery templates build the solid. So a stronger model only plans better, and
 swapping one in cannot change what the CAD engine does.
 
+  The picker lists, in this order: No AI, DeepSeek, Qwen, Kimi, GPT, Claude.
   Engine    No AI                          (built-in rules, straight to the CAD engine)
   Basic     DeepSeek                       (the original planner)
-  Plus      GPT or Qwen                    (the person picks one)
+  Plus      Qwen, Kimi or GPT              (the person picks one)
   Advanced  Claude
 
 Each tier has a daily allowance of AI messages and a Generate price in credits (see
-config.py). A model only shows up as available when its key and model name are set, so a
-tier can be switched on later by adding environment variables, with no code change.
+config.py). A model is only listed when its key and model name are set, so one can be switched on later
+by adding environment variables, with no code change.
 """
 from __future__ import annotations
 
@@ -78,7 +79,7 @@ def provider_cost_usd(records: list[dict]) -> float | None:
 class ModelSpec:
     id: str          # what the front end sends, for example "plus:gpt"
     tier: str        # basic | plus | advanced
-    provider: str    # rules | deepseek | openai | qwen | anthropic
+    provider: str    # rules | deepseek | openai | qwen | kimi | anthropic
     label: str       # what the person sees, for example "GPT"
     available: bool  # key and model name are configured
 
@@ -122,28 +123,56 @@ def generate_credits(settings: Any, tier: str | None) -> int:
 
 
 def catalogue(settings: Any) -> list[ModelSpec]:
+    """Every model the app knows, in picker order: No AI, DeepSeek, Qwen, Kimi, GPT, Claude."""
     return [
         ModelSpec("engine:rules", "engine", "rules", "No AI (engine only)", True),
-        ModelSpec("basic:deepseek", "basic", "deepseek", "DeepSeek", True),
-        ModelSpec("plus:gpt", "plus", "openai", "GPT",
-                  bool(settings.OPENAI_API_KEY and settings.OPENAI_MODEL)),
+        ModelSpec("basic:deepseek", "basic", "deepseek", "DeepSeek", bool(getattr(settings, "DEEPSEEK_API_KEY", None))),
         ModelSpec("plus:qwen", "plus", "qwen", "Qwen",
                   bool(settings.QWEN_API_KEY and settings.QWEN_MODEL)),
-        ModelSpec("advanced:claude", "advanced", "anthropic", "Claude",
+        ModelSpec("plus:kimi", "plus", "kimi", "Kimi",
+                  bool(getattr(settings, "KIMI_API_KEY", None) and getattr(settings, "KIMI_MODEL", None))),
+        ModelSpec("plus:gpt", "plus", "openai", "GPT",
+                  bool(settings.OPENAI_API_KEY and settings.OPENAI_MODEL)),
+        ModelSpec("advanced:claude", "advanced", "anthropic",
+                  "Claude Opus" if "opus" in str(settings.ANTHROPIC_MODEL or "").lower() else "Claude",
                   bool(settings.ANTHROPIC_API_KEY and settings.ANTHROPIC_MODEL)),
     ]
 
 
+PICKER_LABELS = {"engine:rules": "No AI"}
+
+
+def picker_models(settings: Any, plan: str) -> list[dict]:
+    """The picker, flat and in order: only models that are live on this server. A model the plan does not include is
+    still listed, marked locked, so the person can see what an upgrade adds."""
+    out = []
+    for m in catalogue(settings):
+        if not m.available:
+            continue
+        out.append({"id": m.id, "label": PICKER_LABELS.get(m.id, m.label), "tier": m.tier, "available": True,
+                    "class": model_class(m), "class_label": CLASS_LABELS[model_class(m)],
+                    "locked": not allowed_for_plan(plan, m), "requires_plan": required_plan(m)})
+    return out
+
+
+def default_model_id(settings: Any, plan: str = "free") -> str:
+    """The first live model this plan can use: DeepSeek, then Qwen, Kimi, GPT, Claude. The rules engine is only
+    left when there is none."""
+    spec = next((m for m in catalogue(settings)
+                 if m.provider != "rules" and m.available and allowed_for_plan(plan, m)), None)
+    return spec.id if spec is not None else "engine:rules"
+
+
 PLAN_PROVIDERS = {
-    "free": {"rules", "deepseek", "qwen"},
-    "pro": {"rules", "deepseek", "qwen", "openai"},
-    "max": {"rules", "deepseek", "qwen", "openai", "anthropic"},
+    "free": {"rules", "deepseek", "qwen", "kimi"},
+    "pro": {"rules", "deepseek", "qwen", "kimi", "openai", "anthropic"},
+    "max": {"rules", "deepseek", "qwen", "kimi", "openai", "anthropic"},
 }
 
 
 def allowed_for_plan(plan: str, spec: ModelSpec) -> bool:
-    """Which models a plan can pick. Free gets DeepSeek and Qwen, Pro adds GPT,
-    Max adds Claude. Legacy subscribers keep access to everything, as before."""
+    """Which models a plan can pick. Free gets DeepSeek, Qwen and Kimi. Pro and Max add GPT
+    and Claude. Legacy subscribers keep access to everything, as before."""
     if plan == "legacy":
         return True
     return spec.provider in PLAN_PROVIDERS.get(plan, PLAN_PROVIDERS["free"])
@@ -156,8 +185,8 @@ def required_plan(spec: ModelSpec) -> str:
     return "max"
 
 
-def find(settings: Any, model_id: str | None) -> ModelSpec | None:
-    wanted = model_id or DEFAULT_MODEL_ID
+def find(settings: Any, model_id: str | None, plan: str = "free") -> ModelSpec | None:
+    wanted = model_id or default_model_id(settings, plan)
     return next((m for m in catalogue(settings) if m.id == wanted), None)
 
 
@@ -168,8 +197,37 @@ def model_name(spec: ModelSpec, settings: Any) -> str | None:
         "deepseek": settings.CHAT_PLANNER_MODEL or settings.DEEPSEEK_DEFAULT_MODEL,
         "openai": settings.OPENAI_MODEL,
         "qwen": settings.QWEN_MODEL,
+        "kimi": getattr(settings, "KIMI_MODEL", None),
         "anthropic": settings.ANTHROPIC_MODEL,
     }.get(spec.provider)
+
+
+class BudgetSpent(Exception):
+    """A build used all the AI calls it is allowed."""
+
+
+def budgeted(llm: LLM, limit: int) -> LLM:
+    """The same model, refusing to be called more than `limit` times. One per build."""
+    used = [0]
+
+    def call(messages):
+        if used[0] >= limit:
+            raise BudgetSpent()
+        used[0] += 1
+        return llm(messages)
+
+    return call
+
+
+def for_code(settings: Any) -> Any:
+    """A copy of the settings with the time and length limits that writing CAD code needs."""
+    seconds = max(float(getattr(settings, "CODEGEN_AI_TIMEOUT_SECONDS", 120.0)), float(getattr(settings, "AI_TIMEOUT_SECONDS", 30.0)),
+                  float(getattr(settings, "DEEPSEEK_TIMEOUT_SECONDS", 20.0)))
+    try:
+        return settings.model_copy(update={"AI_TIMEOUT_SECONDS": seconds, "DEEPSEEK_TIMEOUT_SECONDS": seconds,
+                                           "AI_MAX_TOKENS": int(getattr(settings, "CODEGEN_MAX_TOKENS", 8000))})
+    except Exception:  # noqa: BLE001  not a pydantic model
+        return settings
 
 
 def make_llm(spec: ModelSpec, settings: Any) -> LLM | None:
@@ -193,8 +251,13 @@ def make_llm(spec: ModelSpec, settings: Any) -> LLM | None:
     if spec.provider == "qwen":
         return _openai_compatible(settings.QWEN_API_KEY, settings.QWEN_BASE_URL,
                                   settings.QWEN_MODEL, timeout, temperature=0.1)
+    if spec.provider == "kimi":
+        # Moonshot's endpoint speaks the OpenAI chat API. No temperature: some Kimi models only accept their own default.
+        return _openai_compatible(settings.KIMI_API_KEY, settings.KIMI_BASE_URL,
+                                  settings.KIMI_MODEL, timeout, temperature=None)
     if spec.provider == "anthropic":
-        return _anthropic(settings.ANTHROPIC_API_KEY, settings.ANTHROPIC_MODEL, timeout)
+        return _anthropic(settings.ANTHROPIC_API_KEY, settings.ANTHROPIC_MODEL, timeout,
+                          int(getattr(settings, "AI_MAX_TOKENS", 1200)))
     raise ValueError(f"unknown provider {spec.provider!r}")
 
 
@@ -233,7 +296,7 @@ def to_anthropic(messages: list[dict]) -> tuple[str, list[dict]]:
     return system, turns
 
 
-def _anthropic(api_key: str, model: str, timeout: float) -> LLM:
+def _anthropic(api_key: str, model: str, timeout: float, max_tokens: int = 1200) -> LLM:
     def call(messages: list[dict]) -> str:
         import httpx
 
@@ -241,7 +304,7 @@ def _anthropic(api_key: str, model: str, timeout: float) -> LLM:
         resp = httpx.post(
             "https://api.anthropic.com/v1/messages",
             headers={"x-api-key": api_key, "anthropic-version": "2023-06-01", "content-type": "application/json"},
-            json={"model": model, "max_tokens": 1200, "system": system, "messages": turns},
+            json={"model": model, "max_tokens": max_tokens, "system": system, "messages": turns},
             timeout=timeout,
         )
         resp.raise_for_status()
@@ -250,3 +313,61 @@ def _anthropic(api_key: str, model: str, timeout: float) -> LLM:
         _record_usage("anthropic", model, u.get("input_tokens"), u.get("output_tokens"))
         return "".join(b.get("text", "") for b in body.get("content", []) if b.get("type") == "text")
     return call
+
+
+# ------------------------------------------------------------------------------ pictures in, text out
+# Used only by the finished-vehicle inspection (vehicle_inspect.py): a model is shown renders of the model and asked
+# about a fixed list of faults. DeepSeek has no vision here, so Basic never gets one and the inspection says so.
+VisionFn = Callable[[str, "list[bytes]"], str]
+
+
+def anthropic_vision_payload(model: str, prompt: str, images: list[bytes]) -> dict:
+    import base64
+    blocks: list[dict] = [{"type": "image", "source": {"type": "base64", "media_type": "image/png",
+                                                       "data": base64.b64encode(b).decode("ascii")}} for b in images[:4]]
+    blocks.append({"type": "text", "text": prompt})
+    return {"model": model, "max_tokens": 800, "messages": [{"role": "user", "content": blocks}]}
+
+
+def openai_vision_messages(prompt: str, images: list[bytes]) -> list[dict]:
+    import base64
+    parts: list[dict] = [{"type": "text", "text": prompt}]
+    parts += [{"type": "image_url", "image_url": {"url": "data:image/png;base64," + base64.b64encode(b).decode("ascii")}}
+              for b in images[:4]]
+    return [{"role": "user", "content": parts}]
+
+
+def make_vision(spec: ModelSpec, settings: Any) -> VisionFn | None:
+    """fn(prompt, [png bytes]) -> reply text for the model the person picked, or None when it cannot see pictures
+    (Engine, Basic/DeepSeek, a Qwen model that is not a -vl model, or a missing key)."""
+    timeout = float(settings.AI_TIMEOUT_SECONDS)
+    if spec.provider == "anthropic" and settings.ANTHROPIC_API_KEY:
+        key, model = settings.ANTHROPIC_API_KEY, settings.ANTHROPIC_MODEL
+
+        def call_anthropic(prompt: str, images: list[bytes]) -> str:
+            import httpx
+            resp = httpx.post("https://api.anthropic.com/v1/messages",
+                              headers={"x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"},
+                              json=anthropic_vision_payload(model, prompt, images), timeout=timeout)
+            resp.raise_for_status()
+            body = resp.json()
+            u = body.get("usage") or {}
+            _record_usage("anthropic", model, u.get("input_tokens"), u.get("output_tokens"))
+            return "".join(b.get("text", "") for b in body.get("content", []) if b.get("type") == "text")
+        return call_anthropic
+    if spec.provider in ("openai", "qwen"):
+        key = settings.OPENAI_API_KEY if spec.provider == "openai" else settings.QWEN_API_KEY
+        base = settings.OPENAI_BASE_URL if spec.provider == "openai" else settings.QWEN_BASE_URL
+        model = settings.OPENAI_MODEL if spec.provider == "openai" else settings.QWEN_MODEL
+        if not key or (spec.provider == "qwen" and "vl" not in str(model).lower()):
+            return None
+
+        def call_openai(prompt: str, images: list[bytes]) -> str:
+            from openai import OpenAI
+            resp = OpenAI(api_key=key, base_url=base, timeout=timeout).chat.completions.create(
+                model=model, messages=openai_vision_messages(prompt, images))
+            u = getattr(resp, "usage", None)
+            _record_usage("openai_compatible", model, getattr(u, "prompt_tokens", 0), getattr(u, "completion_tokens", 0))
+            return resp.choices[0].message.content or ""
+        return call_openai
+    return None

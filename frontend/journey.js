@@ -23,7 +23,7 @@
   function setNote(msg, isErr) {
     if (!noteEl) return;
     noteEl.textContent = msg || DEFAULT_NOTE;
-    noteEl.style.color = isErr ? "#f0a36f" : "";
+    noteEl.style.color = isErr ? "#4cc38a" : "";
   }
   function fmtBytes(n) { return n < 1048576 ? Math.max(1, Math.round(n / 1024)) + " KB" : (n / 1048576).toFixed(1) + " MB"; }
   function grow() { idea.style.height = "auto"; idea.style.height = Math.min(idea.scrollHeight + 2, 360) + "px"; }
@@ -128,7 +128,7 @@
       var text = idea.value.trim(), kind = kindSel ? kindSel.value : "";
       var out = text && kind ? text + "\n\nCategory: " + kind : text;
       try { if (out) sessionStorage.setItem("nito_prefill", out); } catch (e) {}
-      var finish = function () { location.href = "studio.html"; };
+      var finish = function () { location.href = "workspace.html"; };
       var saved = attached ? saveFile(attached) : dropFile();
       var timer = setTimeout(finish, 1500);
       saved.then(function () { clearTimeout(timer); finish(); }, function () {
@@ -211,20 +211,20 @@
   }
 
   function drawCanvas() {
-    var ok = S.r.h[1] === "Confirmed", h = ok ? "#3ecf8e" : "#f2b84b";
-    var slot = S.rev2 ? '<rect x="225" y="86" width="40" height="28" rx="14" fill="#070c16" stroke="#6ea8ff" stroke-dasharray="4 3"/>' : "";
+    var ok = S.r.h[1] === "Confirmed", h = ok ? "#4cc38a" : "#f2b04b";
+    var slot = S.rev2 ? '<rect x="225" y="86" width="40" height="28" rx="14" fill="#0d1729" stroke="#92dbb8" stroke-dasharray="4 3"/>' : "";
     var holes = [[185, 100], [295, 100], [185, 135], [295, 135]].map(function (p) {
-      return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="9" fill="#070c16" stroke="' + h + '" stroke-width="2"/>';
+      return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="9" fill="#0d1729" stroke="' + h + '" stroke-width="2"/>';
     }).join("");
     $("jxCv").innerHTML =
-      '<defs><pattern id="jxg" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#14213a"/></pattern></defs>' +
+      '<defs><pattern id="jxg" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#132038"/></pattern></defs>' +
       '<rect width="420" height="260" fill="url(#jxg)"/>' +
-      '<polygon points="70,190 250,190 330,150 150,150" fill="#2b3a57" stroke="#6b7fa6"/>' +
-      '<polygon points="70,190 70,205 250,205 250,190" fill="#1b2740" stroke="#6b7fa6"/>' +
-      '<polygon points="150,150 330,150 330,60 150,60" fill="#34476b" stroke="#8aa0c9"/>' +
-      '<polygon points="250,190 330,150 330,165 250,205" fill="#1b2740" stroke="#6b7fa6"/>' +
+      '<polygon points="70,190 250,190 330,150 150,150" fill="#2d4166" stroke="#6b7fa6"/>' +
+      '<polygon points="70,190 70,205 250,205 250,190" fill="#1a2a47" stroke="#6b7fa6"/>' +
+      '<polygon points="150,150 330,150 330,60 150,60" fill="#2d4166" stroke="#a9b7d0"/>' +
+      '<polygon points="250,190 330,150 330,165 250,205" fill="#1a2a47" stroke="#6b7fa6"/>' +
       holes + slot +
-      '<text x="16" y="28" fill="#8e9db0" font-family="JetBrains Mono,IBM Plex Mono,monospace" font-size="10">' +
+      '<text x="16" y="28" fill="#6b7fa6" font-family="JetBrains Mono,Archivo,monospace" font-size="10">' +
       (S.rev2 ? "Rev 02 proposal, kept separate" : "Rev 0" + S.rev) + " · holes " + (ok ? "confirmed" : "not confirmed") + "</text>";
   }
 

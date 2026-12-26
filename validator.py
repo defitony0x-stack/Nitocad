@@ -643,6 +643,27 @@ def _got(*values):
     return all(v is not None for v in values)
 
 
+def validate_tapered_tray(params: dict[str, Any]) -> ValidationResult:
+    """Tapered tray: every size positive, floor no larger than the opening, walls thinner than the tray."""
+    result = ValidationResult()
+    length = _read_num(params, 'length_mm', 800.0, result)
+    width = _read_num(params, 'width_mm', 560.0, result)
+    height = _read_num(params, 'height_mm', 280.0, result)
+    base_l = _read_num(params, 'bottom_length_mm', 560.0, result)
+    base_w = _read_num(params, 'bottom_width_mm', 460.0, result)
+    wall = _read_num(params, 'wall_thickness_mm', 2.0, result)
+    if not _got(length, width, height, base_l, base_w, wall):
+        return result
+    if min(length, width, height, base_l, base_w, wall) <= 0:
+        result.add_error("Every size of a tapered tray must be positive")
+        return result
+    if base_l > length or base_w > width:
+        result.add_error("The floor of a tapered tray cannot be larger than its opening")
+    if wall >= height or 2 * wall >= min(base_l, base_w):
+        result.add_error("The wall of a tapered tray is too thick for its size")
+    return result
+
+
 def validate_spacer(params: dict[str, Any]) -> ValidationResult:
     result = ValidationResult()
     outer = _read_num(params, 'outer_diameter_mm', 10.0, result)
@@ -1100,6 +1121,47 @@ def validate_pcb_board(params: dict[str, Any]) -> ValidationResult:
     return result
 
 
+# ---------------------------------------------------------------------------
+# Electronics enclosure (enclosure): the enclosure package resolves the layout and says what does not fit
+# ---------------------------------------------------------------------------
+
+def validate_enclosure(params: dict[str, Any]) -> ValidationResult:
+    """An enclosure is valid when its board, rotation, ports, cutouts and lid style resolve. Problems the person should
+    look at (board does not fit, stack too tall, cutout above the rim) come back as warnings."""
+    result = ValidationResult()
+    from enclosure.layout import EnclosureInputError, resolve
+
+    try:
+        layout = resolve(params)
+    except EnclosureInputError as exc:
+        result.add_error(str(exc))
+        return result
+    for w in layout.warnings:
+        result.add_warning(w)
+    return result
+
+
+# ---------------------------------------------------------------------------
+# Shipping crate (shipping_crate): a pre-design sized by the shipping package; says when it fits no standard gauge
+# ---------------------------------------------------------------------------
+
+def validate_shipping_crate(params: dict[str, Any]) -> ValidationResult:
+    """The machine size and mass must be numbers in range. Whether the crate passes a transport gauge comes back as a warning,
+    never an error: a crate that fits nothing is still a valid crate (the study prices the ways out)."""
+    result = ValidationResult()
+    try:
+        from shipping.params import describe_machine_crate
+
+        study = describe_machine_crate(params)
+    except ValueError as exc:
+        result.add_error(str(exc))
+        return result
+    pose = study["poses"][0]
+    if pose["retainedGaugeId"] is None:
+        result.add_warning("This crate fits no standard container or trailer gauge. " + study["headline"])
+    return result
+
+
 def _aero_notice(result):
     from aerospace_pack import GEOMETRY_ONLY_NOTICE
     result.add_warning(GEOMETRY_ONLY_NOTICE)
@@ -1241,14 +1303,8 @@ def validate_jet_aircraft(params: dict[str, Any]) -> ValidationResult:
     return result
 
 
-def validate_parameters(part_type, params, description=None):
-    """
-    Validate parameters for any part type and return (parameters, result).
-
-    Values the user typed are kept and flagged, never changed. Values that came from
-    defaults are still corrected when they would break the geometry. `description`
-    is the user's text, used to tell the two apart; without it every correction applies.
-    """
+def _validator_table() -> dict[str, Any]:
+    """part type -> validator function (built-in parts plus the domain packs)."""
     validators = {
         'motor_mount': validate_motor_mount,
         'l_bracket': validate_l_bracket,
@@ -1263,6 +1319,7 @@ def validate_parameters(part_type, params, description=None):
         'box_culvert': validate_box_culvert,
         'retaining_wall': validate_retaining_wall,
         'spacer': validate_spacer,
+        'tapered_tray': validate_tapered_tray,
         'washer': validate_washer,
         'sphere': validate_sphere,
         'pulley': validate_pulley,
@@ -1288,6 +1345,8 @@ def validate_parameters(part_type, params, description=None):
         'building': validate_building_params,
         'feature_tree': validate_feature_tree_params,
         'pcb_board': validate_pcb_board,
+        'enclosure': validate_enclosure,
+        'shipping_crate': validate_shipping_crate,
         'airfoil_wing': validate_airfoil_wing,
         'wing_rib': validate_wing_rib,
         'fuselage_frame': validate_fuselage_frame,
@@ -1303,9 +1362,63 @@ def validate_parameters(part_type, params, description=None):
     # stays import-light and free of cycles.
     from domain_packs import pack_validators
     validators.update(pack_validators())
+    return validators
+
+
+_WHOLE_COUNT_WORDS = ("count", "teeth", "stages", "blades", "throws")
+
+
+def is_count_key(key: str) -> bool:
+    """True for a parameter that can only be a whole number: teeth, *_count, stages, blades, throws.
+    angle_deg and motor_size_mm have integer defaults but take decimals, so they are not counts."""
+    k = str(key).lower()
+    return any(w in k for w in _WHOLE_COUNT_WORDS)
+
+
+def whole_number_counts(part_type: str | None, params: dict[str, Any], round_fractions: bool = True) -> tuple[dict[str, Any], list[str]]:
+    """A count that arrives as a float (44.0) becomes an int (44) for every known part type.
+
+    Returns (params, notes). The same dict comes back when nothing changed; otherwise a copy, so the
+    caller's dict is never edited. A real fraction (44.6) is rounded and reported, unless
+    round_fractions is False (validate_parameters does that, so a part's own validator can reject or
+    correct the fraction first: a sprocket rejects 12.5 teeth, a road records a lane_count correction).
+    Unknown part types and non-count keys are left alone."""
+    if not isinstance(params, dict) or part_type not in _validator_table():
+        return params, []
+    out: dict[str, Any] | None = None
+    notes: list[str] = []
+    for key, val in params.items():
+        if isinstance(val, bool) or not isinstance(val, float) or not is_count_key(key):
+            continue
+        if val != val or val in (float("inf"), float("-inf")):
+            continue
+        if val == int(val):
+            new = int(val)
+        elif round_fractions:
+            new = int(round(val))
+            notes.append(f"{key} must be a whole number; {val:g} was rounded to {new}")
+        else:
+            continue
+        if out is None:
+            out = dict(params)
+        out[key] = new
+    return (out if out is not None else params), notes
+
+
+def validate_parameters(part_type, params, description=None):
+    """
+    Validate parameters for any part type and return (parameters, result).
+
+    Values the user typed are kept and flagged, never changed. Values that came from
+    defaults are still corrected when they would break the geometry. `description`
+    is the user's text, used to tell the two apart; without it every correction applies.
+    """
+    validators = _validator_table()
     
     validator = validators.get(part_type)
     if validator:
+        # 44.0 -> 44 before the part's validator looks; a real fraction is left for it to judge
+        params, _ = whole_number_counts(part_type, params, round_fractions=False)
         result = validator(params)
         
         explicit = typed_keys(description, params)
@@ -1325,6 +1438,11 @@ def validate_parameters(part_type, params, description=None):
                     result.warnings.append(f"{param} is {correction['old']}, as you typed. A safer value is {correction['new']}.")
             else:
                 corrected_params[param] = correction['new']
+
+        # a fraction the part's validator left alone is rounded and reported
+        corrected_params, round_notes = whole_number_counts(part_type, corrected_params)
+        for note in round_notes:
+            result.add_warning(note)
 
         return corrected_params, result
     else:

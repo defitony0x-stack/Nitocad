@@ -8,6 +8,8 @@ from typing import Any
 import cadquery as cq
 
 import assembly_checks
+import coupling
+import part_naming
 import materials
 import screening
 from cad_templates import TEMPLATES
@@ -240,6 +242,24 @@ def _check_params(part_type: str, params: dict[str, Any]) -> dict[str, Any]:
     return corrected
 
 
+def _template_aabb(part_type: str, params: dict[str, Any], rotation: tuple[float, float, float]) -> tuple[float, float, float, float, float, float]:
+    """(xmin, ymin, zmin, xmax, ymax, zmax) of one part built at the origin and turned by `rotation` degrees, measured on
+    the real solid so mates are exact at any angle. Same order as the assembly placement: Z first, then Y, then X."""
+    shape = TEMPLATES[part_type](dict(params)).val()
+    rx, ry, rz = rotation
+    for axis, angle in (((0, 0, 1), rz), ((0, 1, 0), ry), ((1, 0, 0), rx)):
+        if angle:
+            shape = shape.rotate(cq.Vector(0, 0, 0), cq.Vector(*axis), angle)
+    box = _exact_box(shape)
+    return (*box["min"], *box["max"])
+
+
+def _interfaces_of(part_type: str, parameters: dict[str, Any]) -> dict[str, Any]:
+    """{name: mating.Interface} for a part from a domain pack: the real bolt circles and bores an interface mate uses."""
+    import domain_packs
+    return {i.name: i for i in domain_packs.part_interfaces(part_type, parameters)}
+
+
 def _unique_name(base: str, used: dict[str, int]) -> str:
     used[base] = used.get(base, 0) + 1
     return base if used[base] == 1 else f"{base}_{used[base]}"
@@ -288,12 +308,18 @@ def assembly_spec_from_parts(
     layout "row" (the default) places the parts side by side, ignoring any positions
     given, so a bigger plate never overlaps its neighbour after an edit. layout
     "custom" keeps the positions and rotations given, and needs one for every part.
+    layout "coupled" places each part from the mate it carries (coupling.py).
     Each part's values go through the validator. Raises ValueError with a plain message."""
     known = TEMPLATES if known_types is None else known_types
     if not isinstance(raw_parts, list) or not raw_parts:
         raise ValueError("the assembly has no parts")
-    if layout not in ("row", "custom"):
-        raise ValueError("layout must be 'row' or 'custom'")
+    if layout not in ("row", "custom", "coupled"):
+        raise ValueError("layout must be 'row', 'custom' or 'coupled'")
+    if layout == "coupled":
+        # Each part says what it sits on; mates.py works out where it goes (see coupling.py).
+        return normalize_assembly_spec(coupling.couple_parts(
+            raw_parts, bbox_of=bbox_of or _template_bbox, known_types=known, check_params=_check_params,
+            interfaces_of=_interfaces_of, aabb_of=_template_aabb if bbox_of is None else None))
     expanded: list[tuple[str, str, dict[str, Any], dict[str, Any]]] = []
     used: dict[str, int] = {}
     for i, part in enumerate(raw_parts, start=1):
@@ -533,7 +559,7 @@ def _parts_table(placed: list[dict[str, Any]], boxes: dict, volumes: dict, mater
             dens = materials.density_g_cm3(material_by_name.get(name))
             vol = volumes.get(name)
             rows.append({
-                "name": str(name), "part_type": p.get("part_type"),
+                "name": str(name), "label": part_naming.readable(str(name)), "part_type": p.get("part_type"),
                 "position_mm": [round(float(x), 3) for x in pos],
                 "size_mm": [round(float(b - a), 3) for a, b in zip(lo, hi)],
                 "mass_g": round(vol / 1000.0 * dens, 3) if (vol and dens) else None,

@@ -1,0 +1,4 @@
+{"id": "wing", "name": "Model wing", "mass_budget_kg": 0.35, "children": [
+  {"id": "left", "name": "Left panel", "mass_budget_kg": 0.17, "interfaces": [{"id": "root-joiner", "spar_d_mm": 8, "spacing_mm": 56}]},
+  {"id": "right", "name": "Right panel", "mass_budget_kg": 0.17, "interfaces": [{"id": "root-joiner", "spar_d_mm": 8, "spacing_mm": 56}]}
+]}

@@ -41,7 +41,7 @@ DEFAULTS = {
     "int_wall_mm": (150.0, "Internal walls 150 mm (6 in sandcrete block)"),
     "corridor_width_mm": (1200.0, "Corridor clear width 1200 mm"),
 }
-MAX_LEVELS = 4
+MAX_LEVELS = 60
 
 
 def _num(x: Any) -> bool:

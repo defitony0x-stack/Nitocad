@@ -7,56 +7,57 @@
 <meta name="description" content="Check how parts fit together: mates, placements, open interfaces and what a change moves.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="theme.css">
 <script src="theme.js"></script>
 <style>
   :root{--r:14px;}
   *{box-sizing:border-box;}
-  body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 'IBM Plex Sans',system-ui,sans-serif;-webkit-font-smoothing:antialiased;}
+  body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 'Archivo',system-ui,sans-serif;-webkit-font-smoothing:antialiased;}
   a{color:inherit;}
   .wrap{max-width:1020px;margin:0 auto;padding:0 18px;}
   header{border-bottom:1px solid var(--line);}
   header .wrap{display:flex;align-items:center;justify-content:space-between;gap:14px;height:62px;}
-  .logo{font-family:'Fraunces',serif;font-style:italic;font-size:1.35rem;text-decoration:none;}
-  .logo span{color:#E8601C;}
+  .logo{font-family:'Archivo',serif;font-style:italic;font-size:1.35rem;text-decoration:none;}
+  .logo span{color:#4cc38a;}
   nav{display:flex;gap:16px;flex-wrap:wrap;font-size:.9rem;}
   nav a{text-decoration:none;color:var(--ink-soft);font-weight:500;}
   nav a:hover,nav a[aria-current]{color:var(--ink);}
   main{padding:26px 0 80px;}
-  h1{font:600 2rem 'Fraunces',serif;margin:0 0 6px;}
-  h2{font:600 1.2rem 'Fraunces',serif;margin:0 0 10px;}
+  h1{font:600 2rem 'Archivo',serif;margin:0 0 6px;}
+  h2{font:600 1.2rem 'Archivo',serif;margin:0 0 10px;}
   .lead{color:var(--ink-soft);max-width:68ch;margin:0 0 20px;}
   .card{background:var(--surface,transparent);border:1px solid var(--line);border-radius:var(--r);padding:18px;margin-bottom:16px;}
   .tabs{display:flex;gap:6px;border-bottom:1px solid var(--line);margin-bottom:18px;overflow-x:auto;}
   .tabs button{background:none;border:0;border-bottom:3px solid transparent;color:var(--ink-soft);font:600 .92rem inherit;font-family:inherit;padding:10px 14px;cursor:pointer;white-space:nowrap;}
-  .tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:#E8601C;}
+  .tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:#4cc38a;}
   .panel{display:none;}.panel.on{display:block;}
-  textarea{width:100%;min-height:260px;resize:vertical;font:400 .8rem/1.5 'IBM Plex Mono',monospace;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:10px;padding:12px;}
+  textarea{width:100%;min-height:260px;resize:vertical;font:400 .8rem/1.5 'Archivo',monospace;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:10px;padding:12px;}
   input{font:inherit;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:10px;padding:8px 10px;width:100%;}
   label{display:block;font-size:.8rem;font-weight:600;color:var(--ink-soft);margin:10px 0 4px;}
-  .btn{display:inline-flex;align-items:center;gap:8px;border:1.5px solid #E8601C;background:#E8601C;color:#fff;font:600 .9rem inherit;font-family:inherit;padding:10px 18px;border-radius:999px;cursor:pointer;text-decoration:none;}
+  .btn{display:inline-flex;align-items:center;gap:8px;border:1.5px solid #4cc38a;background:#4cc38a;color:#ffffff;font:600 .9rem inherit;font-family:inherit;padding:10px 18px;border-radius:999px;cursor:pointer;text-decoration:none;}
   .btn.ghost{background:transparent;color:var(--ink);border-color:var(--line);}
   .btn:disabled{opacity:.5;cursor:wait;}
   .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px;}
   table{width:100%;border-collapse:collapse;font-size:.85rem;}
   th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;}
   th{color:var(--ink-soft);font-weight:600;}
-  .mono{font-family:'IBM Plex Mono',monospace;font-size:.8rem;}
+  .mono{font-family:'Archivo',monospace;font-size:.8rem;}
   .scroll{overflow-x:auto;}
   .pill{display:inline-block;padding:1px 9px;border-radius:999px;font-size:.72rem;font-weight:600;border:1px solid var(--line);}
-  .pill.error{color:#ff8a80;border-color:#ff8a80;}.pill.warning{color:#f0b429;border-color:#f0b429;}.pill.info{color:var(--ink-soft);}.pill.ok{color:#4fd1a5;border-color:#4fd1a5;}
-  .err{border:1px solid #ff8a80;color:#ff8a80;border-radius:10px;padding:10px 12px;font-size:.9rem;}
+  .pill.error{color:#f6cb89;border-color:#f6cb89;}.pill.warning{color:#f2b04b;border-color:#f2b04b;}.pill.info{color:var(--ink-soft);}.pill.ok{color:#4cc38a;border-color:#4cc38a;}
+  .err{border:1px solid #f6cb89;color:#f6cb89;border-radius:10px;padding:10px 12px;font-size:.9rem;}
   .muted{color:var(--ink-soft);font-size:.88rem;}
   .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;}
   .gate{text-align:center;padding:60px 10px;}
   [hidden]{display:none!important;}
 </style>
+<link rel="stylesheet" href="brand.css">
 </head>
 <body>
 <header><div class="wrap">
-  <a href="index.html" class="logo">Nit<span>o</span>CAD</a>
-  <nav aria-label="Site"><a href="index.html">Home</a><a href="studio.html">Workspace</a><a href="assembly.html" aria-current="page">Assembly</a><a href="aerospace.html">Aerospace</a><a href="civil.html">Civil tools</a><a href="pricing.html">Pricing</a></nav>
+  <a href="index.html" class="logo">Nito<span>CAD</span></a>
+  <nav aria-label="Site"><a href="index.html">Home</a><a href="workspace.html">Workspace</a><a href="assembly.html" aria-current="page">Assembly</a><a href="aerospace.html">Aerospace</a><a href="civil.html">Civil tools</a><a href="pricing.html">Pricing</a></nav>
 </div></header>
 
 <main><div class="wrap">
@@ -66,7 +67,7 @@
   <div class="card gate" id="gate" hidden>
     <h2>Sign in to check assemblies</h2>
     <p class="muted">The checks use your NitoCAD account and are free.</p>
-    <a class="btn" href="studio.html">Sign in through Workspace</a>
+    <a class="btn" href="workspace.html">Sign in through Workspace</a>
   </div>
 
   <div id="app">
@@ -84,7 +85,7 @@
         <div class="row">
           <button class="btn" id="run">Check assembly</button>
           <button class="btn ghost" id="reset" type="button">Reset to starter</button>
-          <a class="btn ghost" href="studio.html">Start one in the Workspace</a>
+          <a class="btn ghost" href="workspace.html">Start one in the Workspace</a>
         </div>
       </div>
       <div id="out"></div>

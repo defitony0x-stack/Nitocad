@@ -7,16 +7,16 @@
 <meta name="description" content="The terms that apply when you use NitoCAD, including accounts, plans, payments and acceptable use.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,500;0,9..144,600;1,9..144,500&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..700&display=swap" rel="stylesheet">
 <style>
-  :root{--ink:#1C1C1E;--ink-soft:#5E5E63;--orange:#1C1C1E;--dot:#E8601C;--orange-deep:#0E0E10;--gold:#C9A24B;--paper:#FAFAF8;--fog:#F0F0EE;--line:#E3E3E0;--radius:14px;}
+  :root{--ink:#0d1729;--ink-soft:#44597f;--orange:#0d1729;--dot:#4cc38a;--orange-deep:#0d1729;--gold:#f2b04b;--paper:#eef3fb;--fog:#eef3fb;--line:#cfd9ea;--radius:14px;}
   *{box-sizing:border-box;}
   html{scroll-behavior:smooth;}
-  body{margin:0;background:var(--paper);color:var(--ink);font-family:'IBM Plex Sans',sans-serif;-webkit-font-smoothing:antialiased;}
+  body{margin:0;background:var(--paper);color:var(--ink);font-family:'Archivo',sans-serif;-webkit-font-smoothing:antialiased;}
   a{color:var(--orange-deep);}
-  h1,h2,h3{font-family:'Fraunces',serif;color:var(--ink);font-weight:500;margin:0;}
+  h1,h2,h3{font-family:'Archivo',serif;color:var(--ink);font-weight:500;margin:0;}
   .wrap{max-width:1180px;margin:0 auto;padding:0 32px;}
-  .logo{font-family:'Fraunces',serif;font-weight:600;font-size:1.5rem;text-decoration:none;color:var(--ink);}
+  .logo{font-family:'Archivo',serif;font-weight:600;font-size:1.5rem;text-decoration:none;color:var(--ink);}
   .logo span{color:var(--dot);}
   .lg-head{border-bottom:1px solid var(--line);}
   .lg-head .wrap{display:flex;align-items:center;justify-content:space-between;height:72px;}
@@ -25,18 +25,18 @@
   .legal h1{font-size:2.3rem;line-height:1.15;margin-bottom:8px;}
   .legal .meta{color:var(--ink-soft);font-size:.88rem;margin:0 0 32px;}
   .legal h2{font-size:1.3rem;margin:36px 0 10px;}
-  .legal p,.legal li{line-height:1.7;font-size:1rem;color:#3F3F3F;}
+  .legal p,.legal li{line-height:1.7;font-size:1rem;color:#2d4166;}
   .legal p{margin:0 0 14px;}
   .legal ul{margin:0 0 14px;padding-left:22px;}
   .legal li{margin-bottom:8px;}
-  .callout{border-left:4px solid var(--orange);background:#fff;border-radius:0 var(--radius) var(--radius) 0;padding:18px 20px;margin:6px 0 16px;box-shadow:0 1px 0 var(--line);}
+  .callout{border-left:4px solid var(--orange);background:#ffffff;border-radius:0 var(--radius) var(--radius) 0;padding:18px 20px;margin:6px 0 16px;box-shadow:0 1px 0 var(--line);}
   .callout h3{font-size:1.1rem;margin-bottom:10px;}
   .callout ul{margin:0;}
-  .draft{background:#fff7e6;border:1px solid #ecd9a8;border-radius:10px;padding:12px 14px;font-size:.88rem;color:#6b5311;margin-bottom:28px;}
+  .draft{background:#eef3fb;border:1px solid #f8d49c;border-radius:10px;padding:12px 14px;font-size:.88rem;color:#744908;margin-bottom:28px;}
   @media (max-width:600px){.wrap{padding:0 20px;}.legal{padding:32px 20px 56px;}.legal h1{font-size:1.9rem;}}
 
   /* footer */
-  footer{border-top:1px solid var(--line);background:#fff;padding:56px 0 0;color:var(--ink-soft);}
+  footer{border-top:1px solid var(--line);background:#ffffff;padding:56px 0 0;color:var(--ink-soft);}
   .ft-top{display:grid;grid-template-columns:1.6fr repeat(3,1fr);gap:40px;padding-bottom:44px;}
   .ft-brand .logo{font-size:1.35rem;}
   .ft-blurb{margin:14px 0 20px;font-size:.9rem;line-height:1.6;max-width:36ch;}
@@ -44,7 +44,7 @@
   .ft-social a{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;color:var(--ink);transition:border-color .15s ease,color .15s ease;}
   .ft-social a:hover{border-color:var(--orange);color:var(--orange-deep);}
   .ft-social svg{width:17px;height:17px;fill:currentColor;}
-  .ft-col h4{margin:0 0 12px;font-family:'IBM Plex Mono',monospace;font-size:.74rem;letter-spacing:.08em;text-transform:uppercase;color:var(--ink);}
+  .ft-col h4{margin:0 0 12px;font-family:'Archivo',monospace;font-size:.74rem;letter-spacing:.08em;text-transform:uppercase;color:var(--ink);}
   .ft-col ul{list-style:none;margin:0;padding:0;}
   .ft-col a{display:inline-block;padding:6px 0;text-decoration:none;color:var(--ink-soft);font-size:.9rem;overflow-wrap:anywhere;}
   .ft-col a:hover{color:var(--orange-deep);}
@@ -84,9 +84,10 @@
 <meta name="twitter:image" content="https://nitocad.vercel.app/og-image.png">
 <!-- seo:end -->
 <script defer src="/_vercel/insights/script.js"></script>
+<link rel="stylesheet" href="brand.css">
 </head>
 <body id="top">
-<header class="lg-head"><div class="wrap"><a class="logo" href="index.html">Nit<span>o</span>CAD</a><a class="back" href="index.html">&larr; Back to home</a></div></header>
+<header class="lg-head"><div class="wrap"><a class="logo" href="index.html">Nito<span>CAD</span></a><a class="back" href="index.html">&larr; Back to home</a></div></header>
 <main class="legal">
 <h1>Terms of Service</h1>
 <p class="meta">Effective and last updated: October 15, 2026</p>
@@ -96,7 +97,7 @@
   <div class="wrap">
     <div class="ft-top">
       <div class="ft-brand">
-        <a href="index.html#top" class="logo">Nit<span>o</span>CAD</a>
+        <a href="index.html#top" class="logo">Nito<span>CAD</span></a>
         <p class="ft-blurb">NitoCAD turns what you describe in plain English into engineered 3D designs on the OpenCASCADE kernel, checks them against your requirements, and exports STEP, IGES, DXF, PDF or STL files.</p>
         <div class="ft-social">
           <a href="https://x.com/nitocad_" target="_blank" rel="noopener" aria-label="NitoCAD on X"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></a>

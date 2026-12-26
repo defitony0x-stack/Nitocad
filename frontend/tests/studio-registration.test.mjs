@@ -1,4 +1,4 @@
-// The Workspace opens tools from a list in studio.js and a button in studio.html: keep the two, and the pages, in step.
+// The Workspace opens tools from a list in studio.js and a button in workspace.html: keep the two, and the pages, in step.
 //   node --test tests/studio-registration.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 const fe = path.join(path.dirname(fileURLToPath(import.meta.url)), "../frontend");
 const js = fs.readFileSync(path.join(fe, "studio.js"), "utf8");
-const html = fs.readFileSync(path.join(fe, "studio.html"), "utf8");
+const html = fs.readFileSync(path.join(fe, "workspace.html"), "utf8");
 const tools = Object.fromEntries([...js.match(/const TOOLS = \{(.*?)\};/s)[1].matchAll(/(\w+):\s*\["([^"]+)",\s*"([^"]+)"\]/g)].map((m) => [m[1], { title: m[2], file: m[3] }]));
 const buttons = [...html.matchAll(/data-tool="(\w+)">([^<]+)</g)].map((m) => ({ key: m[1], label: m[2] }));
 
@@ -22,7 +22,7 @@ test("every tool page exists, redirects to its own #tool= name, and is noindex",
     assert.ok(fs.existsSync(file), t.file + " exists");
     const page = fs.readFileSync(file, "utf8");
     assert.equal(t.file.replace(".html", ""), key, key + ": the redirect script derives the tool name from the file name");
-    assert.match(page, /studio\.html#tool="\+n/, key + " sends a standalone visit into the Workspace");
+    assert.match(page, /workspace\.html#tool="\+n/, key + " sends a standalone visit into the Workspace");
     assert.match(page, /name="robots" content="noindex/, key + " is noindex");
   }
 });
@@ -38,7 +38,7 @@ test("analysis.html loads its scripts in an order that works", () => {
   const order = ["config.js", "auth.js", "analysis-core.js", 'type="importmap"', 'src="analysis.js"'].map((s) => page.indexOf(s));
   assert.ok(order.every((i) => i > 0) && order.every((v, i) => i === 0 || v > order[i - 1]), "config, auth, core, import map, module in that order: " + order);
   assert.match(page, /three@0\.180\.0/, "the same three.js version as the Workspace");
-  assert.match(fs.readFileSync(path.join(fe, "studio.html"), "utf8"), /three@0\.180\.0/);
+  assert.match(fs.readFileSync(path.join(fe, "workspace.html"), "utf8"), /three@0\.180\.0/);
 });
 
 test("the Learn page: every Try it button carries a real prompt, nothing loads from outside, and it hands off through nito_prefill", () => {

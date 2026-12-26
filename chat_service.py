@@ -30,12 +30,18 @@ import threading
 from dataclasses import dataclass
 from typing import Any, Callable
 
+import build_jobs
 import chat_store
+import design_inspect
+import job_progress as JP
 import conversation
 import dfm
 import edit_diff
 import import_ops
+import codegen_chat
+import engine_config
 import import_store
+import materials
 import manufacturability
 import requirements as reqmod
 import studio_templates
@@ -66,6 +72,28 @@ class NeedCredits(Exception):
         super().__init__("out of credits")
         self.balance = balance
         self.cost = cost
+
+
+class StepsRemaining(Exception):
+    """The part on the bench is one step of a staged vehicle or assembly. Generate would deliver a part of it."""
+
+    def __init__(self, shown: int, of: int, parts_shown: int | None = None):
+        super().__init__(f"step {shown} of {of}")
+        self.shown, self.of, self.parts_shown = shown, of, parts_shown
+
+
+def steps_remaining(spec: dict | None) -> tuple[int, int] | None:
+    """(shown, of) while a vehicle or assembly is still being built in steps, else None."""
+    params = (spec or {}).get("parameters") or {}
+    if (spec or {}).get("part_type") != "assembly" or not isinstance(params, dict):
+        return None
+    st = params.get("stage")                                   # a vehicle: {"shown": k, "of": n}
+    if isinstance(st, dict) and isinstance(st.get("shown"), int) and isinstance(st.get("of"), int) and st["shown"] < st["of"]:
+        return st["shown"], st["of"]
+    st = (spec or {}).get("stage")                             # any other assembly: {"k", "of", "target"}
+    if isinstance(st, dict) and isinstance(st.get("k"), int) and isinstance(st.get("of"), int) and st["k"] < st["of"]:
+        return st["k"], st["of"]
+    return None
 
 
 class FilesFailed(Exception):
@@ -104,11 +132,19 @@ class Deps:
     build_files: Callable[[str], None] | None = None                         # raises if the files cannot be built
     # Manufacturability check (see run_check). part_mesh gives (vertices, triangles) in mm or None.
     part_mesh: Callable[[str], Any] | None = None                            # (job_id) -> (verts, tris) | None
+    # Code-first parts (see codegen_chat). All three are None when the code builder is not available, and then nothing
+    # in the chat changes. start(user_id, prompt) and revise(user_id, model_id, instruction) return
+    # {"ok", "id", "summary", "values", "stats", "params", "charged"} or {"ok": False, "message", "needs_credits"}.
+    codegen_start: Callable[[str, str], dict] | None = None
+    codegen_revise: Callable[[str, str, str], dict] | None = None
+    codegen_mesh: Callable[[str, dict], Any] | None = None                   # (user_id, ref) -> (verts, tris)
     check_cost: int = 5
     # What a plain answer costs (a question, advice, a clarifying reply) when an AI plan wrote it. Previews cost
     # nothing. uses_ai says whether the plan the person picked calls an AI model at all (Engine does not).
     answer_cost: int = 0
     uses_ai: bool = False
+    # True: every message goes to the picked AI. No canned replies, templates or rules answer in its place.
+    ai_first: bool = False
     charge_credits: Callable[[str, int], str | None] | None = None           # (user_id, amount) -> pool or None
     refund_credits: Callable[[str, str | None, int], Any] | None = None      # (user_id, pool, amount)
     history_limit: int = 30
@@ -157,6 +193,16 @@ def _spec_from_result(result: dict, fallback: dict) -> dict:
     }
 
 
+def _keep_stage(planned: dict, built: dict) -> dict:
+    """A build in steps keeps its finished design and the step that is showing (build_steps.py). The generator
+    keeps four fields, so put the stage back on the saved spec. Never raises."""
+    try:
+        import build_steps
+        return build_steps.keep_stage(planned, built)
+    except Exception:  # noqa: BLE001
+        return built
+
+
 def _keep_vehicle(planned: dict, built: dict) -> dict:
     """The generator keeps only an assembly's parts list. A vehicle part also keeps the vehicle spec it came from,
     so the next edit, the exploded view and the package start from it. Never raises."""
@@ -197,15 +243,26 @@ def _call_plan(deps: Deps, history: list[dict], spec: dict | None, facts: dict |
     return deps.plan(history, spec, facts=facts) if takes_facts else deps.plan(history, spec)
 
 
-def run_turn(deps: Deps, user_id: str, chat_id: str, text: str) -> dict[str, Any]:
+def run_turn(deps: Deps, user_id: str, chat_id: str, text: str, *, resume: bool = False) -> dict[str, Any]:
+    """One chat turn. `resume=True` is a background job run again after a restart: the person's message is already saved,
+    so it is not added twice, and a turn that had already saved its reply is returned as it is, not run again."""
     lock = _lock_for(chat_id)
     if not lock.acquire(blocking=False):
         raise ChatBusy()
     try:
         if chat_store.get_chat(user_id, chat_id) is None:
             raise ChatNotFound()
+        JP.step("Reading your request")
 
-        user_msg = chat_store.add_message(user_id, chat_id, "user", text, max_messages=deps.max_messages)
+        user_msg = None
+        if resume:
+            state, user_msg, reply_msg = build_jobs.resume_state(chat_store.recent_messages(user_id, chat_id, 2), text)
+            if state == "done":
+                return {"user_message": user_msg, "assistant_message": reply_msg, "part": None, "charged": 0,
+                        "balance": deps.balance(user_id), "needs_credits": False, "intent": "answer", "plan_source": None,
+                        "requirements": [], "new_requirements": [], "resumed": True}
+        if user_msg is None:
+            user_msg = chat_store.add_message(user_id, chat_id, "user", text, max_messages=deps.max_messages)
         chat_store.set_title_if_default(user_id, chat_id, _chat_title(text))
 
         new_reqs = reqmod.parse_requirements(text)
@@ -230,6 +287,11 @@ def run_turn(deps: Deps, user_id: str, chat_id: str, text: str) -> dict[str, Any
                     "plan_source": plan.source if plan else None,
                     "requirements": extra.pop("requirements", []), "new_requirements": added, **extra}
 
+        small = None if added or deps.ai_first else codegen_chat.chat_only(text, current is not None)
+        if small:
+            plan = Plan("answer", small, None, "rules")
+            return finish(small, requirements=evaluate(current["facts"]) if current else [])
+
         # A question about making the current part ("can this be 3D printed?") is answered from the
         # part's real parameters by the manufacturability rules. It costs no AI message.
         manufacturing = dfm_answer(text, current) if current and not added else None
@@ -246,9 +308,37 @@ def run_turn(deps: Deps, user_id: str, chat_id: str, text: str) -> dict[str, Any
             return finish("You have used today's messages for this AI. Pick a different AI in the box below, "
                           "or try again later. Nothing was changed and nothing was charged.", meta={"limit": True})
 
-        # The planner sees what the current version measured, so it knows what an edit would disturb.
-        before_results = evaluate(current["facts"]) if current else []
-        plan = _call_plan(deps, history, current_spec, conversation.facts_digest(current["facts"], before_results) if current else None)
+        # Code-first parts: an edit to a part the code builder wrote, or a person asking for code outright.
+        cg_mode = codegen_chat.pre_plan_mode(text, current_spec) if (deps.codegen_start and not added) else None
+        # A new part after an earlier one is written as code too, never handed to a template.
+        if (not cg_mode and current is not None and deps.codegen_start and not added and engine_config.code_first()
+                and codegen_chat.asks_for_new_part(text) and not engine_config.is_specialised(text)):
+            cg_mode = "start"
+        if cg_mode == "material":
+            plan = Plan("edit", "", None, "rules")
+            return _codegen_material_turn(user_id, chat_id, text, current, finish, evaluate)
+        if cg_mode:
+            plan = Plan("edit" if cg_mode == "revise" else "build", "", None, "rules")
+            return _codegen_turn(deps, user_id, chat_id, text, cg_mode, current, finish, evaluate, count_ai=True,
+                                 prompt=codegen_chat.start_prompt(text, history) if cg_mode == "start" else None)
+
+        # Code first: a new part is written as code before any template or keyword question can claim the words.
+        # A stated limit ("under 200 g") must not send a new design back to the templates. The code part is checked against it.
+        first_build = (engine_config.code_first() and deps.codegen_start and current is None
+                       and (not added or re.search(r"\b(make|build|design|create|model|draw|generate)\b", text, re.I))
+                       and not engine_config.is_specialised(text))
+        if first_build and codegen_chat.looks_like_build(text) and (deps.ai_first or not codegen_chat.needs_questions(history, text)):
+            plan = Plan("build", "", None, "rules")
+            return _codegen_turn(deps, user_id, chat_id, text, "start", current, finish, evaluate, count_ai=True,
+                                 prompt=codegen_chat.start_prompt(text, history))
+
+        # The planner sees what the current version measured, so it knows what an edit would disturb. A code part has no
+        # template spec for it to edit, so a question about one is planned as if no part were open.
+        on_code = codegen_chat.is_part_spec(current_spec)
+        before_results = evaluate(current["facts"]) if current and not on_code else []
+        JP.step("Planning the design")
+        plan = _call_plan(deps, history, None if on_code else current_spec,
+                          conversation.facts_digest(current["facts"], before_results) if current and not on_code else None)
         if plan.source == "llm":
             try:
                 deps.ai_used(user_id)
@@ -256,8 +346,40 @@ def run_turn(deps: Deps, user_id: str, chat_id: str, text: str) -> dict[str, Any
                 import logging
                 logging.getLogger(__name__).exception("ai usage log failed")
 
+        if (deps.codegen_start and plan.intent == "answer" and plan.spec is None and plan.no_match and not added
+                and codegen_chat.looks_like_build(text)):
+            plan = Plan("build", "", None, plan.source)
+            return _codegen_turn(deps, user_id, chat_id, text, "start", current, finish, evaluate, count_ai=plan.source != "llm",
+                                 prompt=codegen_chat.start_prompt(text, history))
+
+        # The AI asked for a change to a code part that the check before planning did not catch: the AI rewrites the code.
+        if (deps.ai_first and deps.codegen_revise and on_code and not added and plan.intent != "answer"
+                and not engine_config.is_specialised(text)):
+            plan = Plan("edit", "", None, plan.source)
+            return _codegen_turn(deps, user_id, chat_id, text, "revise", current, finish, evaluate, count_ai=plan.source != "llm",
+                                 prompt=None)
+
+        # A change to an older template part: it is rewritten as code, carrying the part's current values over.
+        if (engine_config.code_first() and deps.codegen_start and current is not None and not on_code and not added
+                and plan.intent != "answer" and plan.spec is not None and not codegen_chat.material_of(text)
+                and not engine_config.is_specialised(text, current_spec.get("part_type"))):
+            old = json.dumps(current_spec, default=str)[:1400]
+            plan = Plan("edit", "", None, plan.source)
+            return _codegen_turn(deps, user_id, chat_id, text, "start", current, finish, evaluate, count_ai=plan.source != "llm",
+                                 prompt=f"Change this existing part: {text[:10000]}\nKeep everything else as it is. Current part: {old}")
+
+        # A short request the check above did not catch ("L bracket"): the planner says build, the code engine builds it.
+        if (first_build and plan.intent != "answer" and plan.spec is not None
+                and not engine_config.is_specialised(text, None if plan.spec.get("part_type") == "building" else plan.spec.get("part_type"))):
+            plan = Plan("build", "", None, plan.source)
+            return _codegen_turn(deps, user_id, chat_id, text, "start", current, finish, evaluate, count_ai=plan.source != "llm",
+                                 prompt=codegen_chat.full_prompt(text, history))
+
         if plan.intent == "answer" or plan.spec is None:
             reply = plan.reply or "Tell me a bit more about the part you want."
+            if plan.no_match and plan.source == "llm" and not deps.codegen_start:
+                reply = ("That shape is outside my part catalogue, and the code builder is not available on this plan, "
+                         "so I cannot make it.")
             results = evaluate(current["facts"]) if current else []
             if added:
                 reply = "Noted. I will check every version against: " + "; ".join(reqmod.describe(r) for r in added) + "."
@@ -275,26 +397,33 @@ def run_turn(deps: Deps, user_id: str, chat_id: str, text: str) -> dict[str, Any
             return finish(reply, meta={"choices": plan.choices} if plan.choices else None, charged=charged, requirements=results)
 
         description = text.strip()
+        JP.step("Building the model")
         try:
             result = deps.generate(description, plan.spec, user_id, plan.source)
         except Exception as exc:  # noqa: BLE001 - a failed preview must never break the chat
-            return finish("That preview failed. You were not charged. " + (str(exc)[:200] or "Try rewording the change."),
-                          meta={"error": True})
+            return _explained_failure(finish, str(exc)[:200] or "The preview failed.", _retry_request(history, text))
 
         if not result.get("success"):
             reason = (result.get("error") or "The preview did not complete.").strip()
-            return finish(f"{reason} You were not charged." if "not charged" not in reason.lower() else reason,
-                          meta={"error": True})
+            return _explained_failure(finish, reason, _retry_request(history, text))
+
+        inspected = ""
+        if JP.active() and plan.intent in ("build", "edit") and plan.source is not None:
+            plan, result, inspected = _inspect_built(deps, history, description, user_id, plan, result)    # background builds only
 
         spec = _spec_from_result(result, plan.spec)
         spec = _keep_vehicle(plan.spec, spec)
+        spec = _keep_stage(plan.spec, spec)
         facts = reqmod.facts_from_result(result, spec["part_type"])
+        JP.step("Saving your design")
         part = chat_store.add_part(
             user_id, chat_id, job_id=result.get("job_id"), title=part_title(spec),
             part_type=spec["part_type"], spec=spec, notes=_notes(result), facts=facts,
         )
         reply = plan.reply or _default_reply(plan, part)
         reply += _notes_sentence(part["notes"] or [])
+        if inspected:
+            reply += " " + inspected
         results = evaluate(facts)
         # What the edit did to the build, compared with the version before it. Built from the spec that
         # was actually made, so validator corrections and follow-on changes show up too.
@@ -314,9 +443,150 @@ def run_turn(deps: Deps, user_id: str, chat_id: str, text: str) -> dict[str, Any
         lock.release()
 
 
-def unlock_part(deps: Deps, user_id: str, chat_id: str, part_id: str) -> dict[str, Any]:
+def _inspect_built(deps: Deps, history: list[dict], description: str, user_id: str, plan, result: dict):
+    """Look at a finished assembly or circuit board, fix what is wrong (at most two fixes, kept only if the checks come
+    back better), and say what was found. Only inside a background build, because it takes time. Vehicles have their own
+    inspection (vehicle_inspect.py), code parts and single parts are not inspected. Never raises, except to stop a job
+    that was cancelled or ran too long. Returns (plan, result, sentence to add to the reply)."""
+    try:
+        import vehicle_chat
+        if vehicle_chat.vehicle_of(plan.spec) is not None:
+            return plan, result, ""
+        kind = design_inspect.kind_of(plan.spec, result)
+        if kind is None:
+            return plan, result, ""
+
+        def rebuild(s: dict):
+            r = deps.generate(description, s, user_id, plan.source)
+            return r if r.get("success") else None
+
+        replan = None
+        if kind == "assembly" and deps.uses_ai:
+            def replan(instruction: str, cur: dict):
+                p = _call_plan(deps, list(history) + [{"role": "user", "content": instruction}], cur, None)
+                ok = p is not None and p.spec and p.intent in ("build", "edit") and p.spec.get("part_type") == cur.get("part_type")
+                return p.spec if ok else None
+
+        rep = design_inspect.refine(kind, plan.spec, result, rebuild=rebuild, replan=replan, say=JP.step)
+        if rep["changed"]:
+            plan.spec = rep["spec"]
+            plan.changes = list(plan.changes or []) + ["fixed after inspection"]
+            result = rep["result"]
+        return plan, result, rep["summary"]
+    except (JP.JobCancelled, JP.JobTimeout):
+        raise
+    except Exception:  # noqa: BLE001 - an inspection problem must never lose the finished design
+        import logging
+        logging.getLogger(__name__).exception("inspection failed")
+        return plan, result, ""
+
+
+def _codegen_material_turn(user_id: str, chat_id: str, text: str, current: dict, finish: Callable[..., dict],
+                           evaluate: Callable[[dict], list]) -> dict[str, Any]:
+    """Set the material of a code part. The shape is untouched, so this is a new version with new mass, free of AI and
+    of charge. It is what lets a "weigh under 80 g" requirement be answered for a part written as code."""
+    material = codegen_chat.material_of(text)
+    old = current["facts"] or {}
+    facts = dict(old, material=material, mass_note=None)
+    volume = old.get("volume_mm3")
+    density = materials.density_g_cm3(material)
+    facts["mass_g"] = round(float(volume) / 1000.0 * density, 3) if volume and density else None
+    if facts["mass_g"] is None:
+        facts["mass_note"] = "mass is unknown because the volume was not measured"
+    spec = dict(current["spec"], material=material)
+    part = chat_store.add_part(user_id, chat_id, job_id=None, title=current["title"], part_type=codegen_chat.PART_TYPE,
+                               spec=spec, notes=[], facts=facts)
+    results = evaluate(facts)
+    answer = f"Set the material to {material}. The shape is unchanged and nothing was charged."
+    if facts["mass_g"] is not None:
+        answer += f" It now weighs about {facts['mass_g']:g} g."
+    sentence = _requirement_sentence(results, f"Version {part['version']}")
+    if sentence:
+        answer += " " + sentence
+    return finish(answer, part=part, requirements=results)
+
+
+def _retry_request(history: list[dict] | None, text: str) -> str:
+    """What to repeat when the person taps Try again or Simpler version after a failed build. Their last message may only be an answer
+    to the questions card (\"RC model, about 600 mm\"), so walk back to the message that asked for the thing, and keep the answers after it."""
+    try:
+        import re
+        make = re.compile(r"\b(creat\w*|make|build|design|draw|model|generate|want|need|start|construct|assemble)\b", re.I)
+        mine = [str(m.get("content") or m.get("text") or "") for m in (history or []) if isinstance(m, dict) and m.get("role") == "user"]
+        mine.append(text or "")
+        picked: list[str] = []
+        for t in reversed(mine[-4:]):
+            picked.append(t.strip())
+            if make.search(t) and not t.lstrip().lower().startswith(("how ", "what ", "should ")):
+                break
+        return " ".join(reversed(picked))
+    except Exception:  # noqa: BLE001 - a retry hint must never break the chat
+        return text or ""
+
+
+def _explained_failure(finish: Callable[..., dict], reason: str, request: str, **extra: Any) -> dict[str, Any]:
+    """A build that did not finish: say what went wrong, that nothing was charged, how to fix it, and offer tappable next steps
+    (failure_help.py). The website and the Android app both draw meta.choices."""
+    import failure_help
+    message, meta = failure_help.meta_for(reason, request)
+    return finish(message, meta=meta, **extra)
+
+
+def _codegen_turn(deps: Deps, user_id: str, chat_id: str, text: str, mode: str, current: dict | None,
+                  finish: Callable[..., dict], evaluate: Callable[[dict], list], *, count_ai: bool,
+                  prompt: str | None = None) -> dict[str, Any]:
+    """Write or revise a part as code, save it as a chat part, and answer. The code builder charges for itself and
+    refunds itself unless it saved a model, so a failure here costs nothing."""
+    import logging
+    log = logging.getLogger(__name__)
+    if count_ai:
+        try:
+            deps.ai_used(user_id)
+        except Exception:  # noqa: BLE001 - a counting problem must never lose the person's answer
+            log.exception("ai usage log failed")
+    if mode != "revise" and prompt is not None and not prompt.strip():
+        # "yes, write it as code" with no request behind it. Sent alone, the builder used to make up an object
+        # (a planter pot for a car chat). Ask instead. Nothing was started, so nothing is charged.
+        return finish("What should I write as code? Describe the part, for example: a bracket 100 mm wide with four "
+                      "6 mm holes. You were not charged.")
+    try:
+        if mode == "revise":
+            out = deps.codegen_revise(user_id, codegen_chat.ref(current["spec"])["id"], text)
+        else:
+            out = deps.codegen_start(user_id, prompt or text)
+    except Exception:  # noqa: BLE001 - the chat must survive a code builder problem
+        log.exception("code builder failed in chat")
+        return _explained_failure(finish, "The build service hit a problem and nothing was added to this chat.", text)
+    if not out.get("ok"):
+        needs = bool(out.get("needs_credits"))
+        message = (out.get("message") or "The code builder could not make that.").strip()
+        if needs:
+            return finish(message, meta={"needs_credits": True}, needs_credits=True)
+        return _explained_failure(finish, message, text, needs_credits=False)
+    material = (current["spec"].get("material") if current and mode == "revise" else None)
+    spec = codegen_chat.make_spec(out["id"], out.get("values"), material)
+    facts = codegen_chat.facts_from_stats(out.get("stats"), material)
+    try:
+        part = chat_store.add_part(user_id, chat_id, job_id=None, title=codegen_chat.title(out),
+                                   part_type=codegen_chat.PART_TYPE, spec=spec, notes=[], facts=facts)
+    except Exception:  # noqa: BLE001
+        log.exception("could not save the code part to the chat")
+        return finish("The part was written but could not be added to this chat. It is saved in your code models.",
+                      meta={"error": True}, charged=int(out.get("charged") or 0))
+    results = evaluate(facts)
+    answer = codegen_chat.reply(out, revised=mode == "revise")
+    sentence = _requirement_sentence(results, f"Version {part['version']}")
+    if sentence:
+        answer += " " + sentence
+    return finish(answer, part=part, requirements=results, charged=int(out.get("charged") or 0))
+
+
+def unlock_part(deps: Deps, user_id: str, chat_id: str, part_id: str, allow_partial: bool = False) -> dict[str, Any]:
     """Pay for one preview and unlock its full files. Spends at most one generation, once
-    per version: calling it again for a version that is already paid returns charged=0."""
+    per version: calling it again for a version that is already paid returns charged=0.
+
+    A vehicle or assembly that is still being built in steps is refused (nothing charged) unless allow_partial is
+    set: its files would hold only the parts shown so far, which looks like the finished design but is not."""
     if chat_store.get_chat(user_id, chat_id) is None:
         raise ChatNotFound()
     chat = chat_store.get_chat(user_id, chat_id)
@@ -324,6 +594,9 @@ def unlock_part(deps: Deps, user_id: str, chat_id: str, part_id: str) -> dict[st
     if part is None or not part.get("job_id"):
         raise PartNotFound()
     job_id = part["job_id"]
+    left = None if allow_partial else steps_remaining(part["spec"])
+    if left is not None:
+        raise StepsRemaining(left[0], left[1])
     if (part["spec"].get("parameters") or {}).get("kind") in import_ops.MESH_KINDS:
         # A mesh can only be exported as STL, and the STL is already free, so there is nothing to buy.
         return {"paid": True, "charged": 0, "balance": deps.balance(user_id), "job_id": job_id, "part_id": part_id,
@@ -428,7 +701,17 @@ def run_check(deps: Deps, user_id: str, chat_id: str, part_id: str, process: str
             raise NeedCredits(balance, cost)
         spec = part["spec"]
         mesh = None
-        if deps.part_mesh and part.get("job_id"):
+        is_code = codegen_chat.is_part_spec(spec)
+        if is_code and deps.codegen_mesh:
+            try:
+                mesh = deps.codegen_mesh(user_id, codegen_chat.ref(spec))
+            except Exception:  # noqa: BLE001
+                import logging
+                logging.getLogger(__name__).warning("code part mesh unavailable for check", exc_info=True)
+        if is_code and mesh is None:
+            # A code part has no dimension rules, so without its mesh the report would be empty.
+            raise CheckFailed("I could not rebuild this part to read its mesh, so nothing was checked and you were not charged.")
+        if deps.part_mesh and part.get("job_id") and not is_code:
             try:
                 mesh = deps.part_mesh(part["job_id"])
             except Exception:  # noqa: BLE001 - no mesh means a dimensions-only check, which the report says
@@ -479,6 +762,7 @@ def start_template_part(deps: Deps, user_id: str, chat_id: str, template_id: str
         if chat_store.get_chat(user_id, chat_id) is None:
             raise ChatNotFound()
         text = f"Start from the template: {template.title}"
+        earlier = studio_templates.earlier_request(chat_store.recent_messages(user_id, chat_id, 12))      # what they asked before pressing it
         user_msg = chat_store.add_message(user_id, chat_id, "user", text, max_messages=deps.max_messages)
         chat_store.set_title_if_default(user_id, chat_id, _chat_title(template.title))
         spec = studio_templates.spec_of(template)
@@ -496,17 +780,20 @@ def start_template_part(deps: Deps, user_id: str, chat_id: str, template_id: str
         try:
             result = deps.generate(text, spec, user_id, "rules")
         except Exception as exc:  # noqa: BLE001 - a failed preview must never break the chat
-            return finish("That template did not build. You were not charged. " + (str(exc)[:200] or "Try again."), meta={"error": True})
+            return _explained_failure(finish, str(exc)[:200] or "That template did not build.", "")
         if not result.get("success"):
             reason = (result.get("error") or "The template did not build.").strip()
-            return finish(f"{reason} You were not charged." if "not charged" not in reason.lower() else reason, meta={"error": True})
+            return _explained_failure(finish, reason, "")
         built = _spec_from_result(result, spec)
         part = chat_store.add_part(user_id, chat_id, job_id=result.get("job_id"), title=part_title(built),
                                    part_type=built["part_type"], spec=built, notes=_notes(result),
                                    facts=reqmod.facts_from_result(result, built["part_type"]))
         reply = studio_templates.reply_for(template) + _notes_sentence(part["notes"] or [])
         sentence = _requirement_sentence(evaluate_for(part), f"Version {part['version']}")
-        return finish(reply + (" " + sentence if sentence else ""), part=part)
+        if earlier:
+            reply += f' You asked earlier: "{earlier}". This template does not use it yet; tap below to apply it, or tell me what to change.'
+        return finish(reply + (" " + sentence if sentence else ""), part=part,
+                      meta={"choices": studio_templates.next_steps(template, earlier)})
     finally:
         lock.release()
 
@@ -546,6 +833,10 @@ def dfm_answer(text: str, part: dict | None) -> str | None:
         return None
     spec = part["spec"]
     params, material, ptype = spec.get("parameters") or {}, spec.get("material"), spec["part_type"]
+    if ptype in ("codegen", "imported"):
+        # There are no dimension rules for a free shape, so the rules would find nothing and say "no problems".
+        return ("I have no dimension rules for this shape, so a quick yes from me would mean nothing. Run the "
+                "manufacturability check on the part instead. It reads the mesh for closed surfaces, thin walls and overhangs.")
     names = {"fdm_print": "3D printing", "sheet_metal": "sheet metal", "turning": "turning", "cnc_milling": "CNC milling"}
     tail = " These are rule-of-thumb checks, not a shop quote."
     if process:
@@ -580,8 +871,10 @@ def _default_reply(plan: Plan, part: dict) -> str:
                    else ", then press Generate when it looks right."))
     if part["spec"].get("part_type") == "assembly":
         n = len((part["spec"].get("parameters") or {}).get("parts") or [])
-        mated = (part["spec"].get("parameters") or {}).get("layout") == "mated"
-        how = "placed by how they connect" if mated else "laid out side by side"
+        layout = (part["spec"].get("parameters") or {}).get("layout")
+        how = {"mated": "placed by how they connect",
+               "coupled": "coupled, each part placed on the part it mates to",
+               "custom": "placed at their positions"}.get(layout, "laid out side by side")
         return (f"Here is a free preview of your assembly with {n} part line{'s' if n != 1 else ''}, {how}. "
                 "Tell me what to change, then press Generate when it looks right.")
     n = len(part["spec"].get("parameters") or {})

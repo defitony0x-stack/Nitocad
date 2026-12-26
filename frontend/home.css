@@ -3,24 +3,24 @@
    "html[data-theme="dark"] body.adam.home" expands to `html[data-theme="dark"] body.adam.home` at build time so these
    rules outrank adam-look.css, journey.css and the inline page styles.
 
-   Palette    navy #0a101c (existing) / surface #0e1626 / soft white #e6e9ef / muted #8693a6 / orange #d3541f (existing)
-   Type       Inter for the interface. Fraunces stays in the logo and one closing line.
+   Palette    navy #0d1729 (existing) / surface #0d1729 / soft white #eef3fb / muted #6b7fa6 / orange #4cc38a (existing)
+   Type       Inter for the interface. Archivo stays in the logo and one closing line.
    Principle  One orange button on the page, in the composer. Everything else is quiet. */
 
 html[data-theme="dark"] body.adam.home{
-  --h-bg:#0a101c;
-  --h-surface:#0e1626;
-  --h-raise:#131e33;
+  --h-bg:#0d1729;
+  --h-surface:#0d1729;
+  --h-raise:#132038;
   --h-line:rgba(255,255,255,.08);
   --h-line-2:rgba(255,255,255,.15);
-  --h-ink:#e6e9ef;
-  --h-text:#b9c2cf;
-  --h-mute:#8693a6;
-  --h-orange:#d3541f;
-  --h-orange-hi:#e8662d;
+  --h-ink:#eef3fb;
+  --h-text:#a9b7d0;
+  --h-mute:#6b7fa6;
+  --h-orange:#4cc38a;
+  --h-orange-hi:#4cc38a;
   --ink:var(--h-ink);--ink-soft:var(--h-mute);--line:var(--h-line);--fog:var(--h-surface);
   background:var(--h-bg);color:var(--h-text);
-  font-family:'Inter','IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  font-family:'Archivo','Archivo',system-ui,-apple-system,'Segoe UI',sans-serif;
   font-size:16px;line-height:1.55;
 }
 html[data-theme="dark"] body.adam.home h1,html[data-theme="dark"] body.adam.home h2,html[data-theme="dark"] body.adam.home h3,html[data-theme="dark"] body.adam.home h4{font-family:inherit;color:var(--h-ink);font-weight:600;letter-spacing:-.01em;}
@@ -30,7 +30,7 @@ html[data-theme="dark"] body.adam.home :focus-visible{outline:2px solid var(--h-
 html[data-theme="dark"] body.adam.home .home-w{max-width:1040px;margin:0 auto;padding:0 24px;}
 
 /* ---------- nav: quiet ---------- */
-html[data-theme="dark"] body.adam.home header{background:rgba(10,16,28,.85);border-bottom:1px solid var(--h-line);}
+html[data-theme="dark"] body.adam.home header{background:rgba(13,23,41,.85);border-bottom:1px solid var(--h-line);}
 html[data-theme="dark"] body.adam.home nav.wrap{height:60px;}
 html[data-theme="dark"] body.adam.home .logo{font-size:1.4rem;}
 html[data-theme="dark"] body.adam.home .logo-icon{height:28px;}
@@ -49,7 +49,7 @@ html[data-theme="dark"] body.adam.home .mobile-menu .btn-primary{background:tran
 
 /* ---------- the one orange button ---------- */
 html[data-theme="dark"] body.adam.home .btn{font-family:inherit;text-transform:none;letter-spacing:0;font-weight:600;box-shadow:none;}
-html[data-theme="dark"] body.adam.home .btn-primary{background:var(--h-orange);color:#0a101c;border:1px solid var(--h-orange);}
+html[data-theme="dark"] body.adam.home .btn-primary{background:var(--h-orange);color:#0d1729;border:1px solid var(--h-orange);}
 html[data-theme="dark"] body.adam.home .btn-primary:hover{background:var(--h-orange-hi);border-color:var(--h-orange-hi);}
 html[data-theme="dark"] body.adam.home .btn-white,html[data-theme="dark"] body.adam.home .btn-ghost{background:transparent;color:var(--h-ink);border:1px solid var(--h-line-2);font-weight:500;}
 html[data-theme="dark"] body.adam.home .btn-white:hover,html[data-theme="dark"] body.adam.home .btn-ghost:hover{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.3);}
@@ -64,7 +64,7 @@ html[data-theme="dark"] body.adam.home .composer{
   background:var(--h-surface);border:1px solid var(--h-line-2);border-radius:16px;padding:6px;
   transition:border-color .15s ease,box-shadow .15s ease;
 }
-html[data-theme="dark"] body.adam.home .composer:focus-within{border-color:rgba(211,84,31,.55);box-shadow:0 0 0 4px rgba(211,84,31,.08);}
+html[data-theme="dark"] body.adam.home .composer:focus-within{border-color:rgba(76,195,138,.55);box-shadow:0 0 0 4px rgba(76,195,138,.08);}
 html[data-theme="dark"] body.adam.home .composer.drag{border-style:dashed;border-color:var(--h-orange);}
 html[data-theme="dark"] body.adam.home .composer textarea{
   display:block;width:100%;min-height:132px;max-height:360px;resize:none;margin:0;
@@ -93,7 +93,7 @@ html[data-theme="dark"] body.adam.home .cmp-select select{
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5l3 3 3-3' fill='none' stroke='%238693a6' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   background-repeat:no-repeat;background-position:right 11px center;
 }
-html[data-theme="dark"] body.adam.home .cmp-select option{background:#0e1626;color:#e6e9ef;}
+html[data-theme="dark"] body.adam.home .cmp-select option{background:#0d1729;color:#eef3fb;}
 html[data-theme="dark"] body.adam.home .cmp-bar .btn{height:42px;padding:0 22px;border-radius:10px;font-size:.95rem;}
 html[data-theme="dark"] body.adam.home .cmp-aux{display:flex;justify-content:center;align-items:baseline;gap:4px 18px;flex-wrap:wrap;margin:14px 0 0;font-size:.9rem;}
 html[data-theme="dark"] body.adam.home .linkbtn{
@@ -105,7 +105,7 @@ html[data-theme="dark"] body.adam.home .linkbtn:disabled{opacity:.5;cursor:defau
 html[data-theme="dark"] body.adam.home .cmp-note{text-align:center;color:var(--h-mute);font-size:.85rem;margin:8px auto 0;max-width:56ch;}
 html[data-theme="dark"] body.adam.home .demo-status{font-family:inherit;font-size:.85rem;color:var(--h-mute);letter-spacing:0;}
 html[data-theme="dark"] body.adam.home .demo-status:empty{display:none;}
-html[data-theme="dark"] body.adam.home .demo-status.err{color:#f0a36f;}
+html[data-theme="dark"] body.adam.home .demo-status.err{color:#4cc38a;}
 
 /* ---------- sections ---------- */
 html[data-theme="dark"] body.adam.home .home-sec{padding:52px 0 4px;border:0;background:none;}
@@ -126,7 +126,7 @@ html[data-theme="dark"] body.adam.home .ex span{color:var(--h-mute);font-size:.8
 html[data-theme="dark"] body.adam.home .ex small{color:var(--h-mute);font-size:.78rem;margin-top:6px;opacity:.8;}
 
 /* genuine 3D preview */
-html[data-theme="dark"] body.adam.home .home-preview .fig{border:0;border-radius:16px;background:#070c16;overflow:hidden;max-width:none;}
+html[data-theme="dark"] body.adam.home .home-preview .fig{border:0;border-radius:16px;background:#0d1729;overflow:hidden;max-width:none;}
 html[data-theme="dark"] body.adam.home .home-preview .fig-top{border-bottom:0;padding:12px 16px 2px;}
 html[data-theme="dark"] body.adam.home .home-preview .fig-cap{font-family:inherit;font-size:.88rem;letter-spacing:0;text-transform:none;color:var(--h-mute);}
 html[data-theme="dark"] body.adam.home .home-preview .bp-tabs{padding:8px 14px 12px;border-bottom:0;gap:6px;}
@@ -190,7 +190,7 @@ html[data-theme="dark"] body.adam.home .jx-ws-bar{background:var(--h-raise);bord
 html[data-theme="dark"] body.adam.home .jx-ws-grid{border-radius:0 0 10px 10px;}
 html[data-theme="dark"] body.adam.home .jx-panel>h4{font-family:inherit;font-size:.85rem;letter-spacing:0;text-transform:none;font-weight:600;color:var(--h-ink);}
 html[data-theme="dark"] body.adam.home .jx-row .t small,html[data-theme="dark"] body.adam.home .jx-row .t .ev{font-family:inherit;letter-spacing:0;}
-html[data-theme="dark"] body.adam.home .jx-cv{background:#070c16;border-color:var(--h-line);}
+html[data-theme="dark"] body.adam.home .jx-cv{background:#0d1729;border-color:var(--h-line);}
 html[data-theme="dark"] body.adam.home .jx-btn{font-family:inherit;border-radius:8px;}
 
 /* exports + features */
@@ -205,7 +205,7 @@ html[data-theme="dark"] body.adam.home .more-link:hover{color:var(--h-ink);}
 /* pricing */
 html[data-theme="dark"] body.adam.home .plans{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;}
 html[data-theme="dark"] body.adam.home .plan{border:0;background:var(--h-surface);border-radius:14px;padding:20px 20px 18px;min-height:0;display:flex;flex-direction:column;}
-html[data-theme="dark"] body.adam.home .plan.hot{box-shadow:inset 0 0 0 1px rgba(211,84,31,.45);}
+html[data-theme="dark"] body.adam.home .plan.hot{box-shadow:inset 0 0 0 1px rgba(76,195,138,.45);}
 html[data-theme="dark"] body.adam.home .plan .tier{font-family:inherit;font-size:.9rem;letter-spacing:0;text-transform:none;color:var(--h-mute);}
 html[data-theme="dark"] body.adam.home .plan .amt{font-family:inherit;font-size:1.9rem;font-weight:600;letter-spacing:-.02em;line-height:1;margin:12px 0 8px;color:var(--h-ink);}
 html[data-theme="dark"] body.adam.home .plan .amt small{font-family:inherit;font-size:.85rem;letter-spacing:0;color:var(--h-mute);margin-left:4px;font-weight:400;}
@@ -228,7 +228,7 @@ html[data-theme="dark"] body.adam.home .faq .ans a{color:var(--h-text);}
 
 /* closing */
 html[data-theme="dark"] body.adam.home .home-end{padding:76px 0 84px;text-align:center;}
-html[data-theme="dark"] body.adam.home .home-end h2{font-family:'Fraunces',Georgia,serif;font-weight:500;font-size:clamp(1.5rem,3.2vw,2rem);letter-spacing:-.01em;margin:0 0 20px;}
+html[data-theme="dark"] body.adam.home .home-end h2{font-family:'Archivo',Georgia,serif;font-weight:500;font-size:clamp(1.5rem,3.2vw,2rem);letter-spacing:-.01em;margin:0 0 20px;}
 
 /* footer */
 html[data-theme="dark"] body.adam.home footer{background:var(--h-bg);border-top:1px solid var(--h-line);}

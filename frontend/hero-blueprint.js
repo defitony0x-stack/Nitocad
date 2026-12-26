@@ -26,11 +26,11 @@ function boot() {
   const COL = { line: 0xcfd0d4, lineSolid: 0x3a3a3e, dim: 0xc9c9ce, grid: 0x8a8a90 };
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(30, 1.25, 0.1, 400);
-  const envTex = (() => { const c = document.createElement("canvas"); c.width = 256; c.height = 128; const g = c.getContext("2d"), gr = g.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, "#7fa8e6"); gr.addColorStop(0.46, "#e9eef5"); gr.addColorStop(0.5, "#8a8f98"); gr.addColorStop(1, "#2b313b"); g.fillStyle = gr; g.fillRect(0, 0, 256, 128); g.fillStyle = "#fff"; g.fillRect(150, 14, 56, 26); const t = new THREE.CanvasTexture(c); t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace; return t; })();
+  const envTex = (() => { const c = document.createElement("canvas"); c.width = 256; c.height = 128; const g = c.getContext("2d"), gr = g.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, "#8cd9b4"); gr.addColorStop(0.46, "#eef3fb"); gr.addColorStop(0.5, "#6b7fa6"); gr.addColorStop(1, "#1a2a47"); g.fillStyle = gr; g.fillRect(0, 0, 256, 128); g.fillStyle = "#ffffff"; g.fillRect(150, 14, 56, 26); const t = new THREE.CanvasTexture(c); t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace; return t; })();
   scene.environment = envTex; scene.environmentIntensity = 0.7;
   scene.add(new THREE.HemisphereLight(0xffffff, 0x1b3358, 0.55));
   const rim = new THREE.DirectionalLight(0x9fc3ff, 0.6); rim.position.set(-8, 4, -6); scene.add(rim);
-  const sun = new THREE.DirectionalLight(0xfff1dc, 2.2);
+  const sun = new THREE.DirectionalLight(0xfdf1de, 2.2);
   sun.position.set(6, 10, 8);
   scene.add(sun);
 
@@ -471,7 +471,7 @@ function boot() {
     ];
     for (let k = 0; k < 9; k++) {
       const a = (k / 9) * TAU, bx = RP * Math.cos(a), bz = RP * Math.sin(a), sl = sphereLines(RB);
-      P.push(mk("Ball " + (k + 1), new THREE.SphereGeometry(RB, 28, 18), 0xe3e6ea, { pos: [bx, MID, bz], r: 0.2, m: 0.6, seg: (m) => xf(sl, m) }));
+      P.push(mk("Ball " + (k + 1), new THREE.SphereGeometry(RB, 28, 18), 0xcfd9ea, { pos: [bx, MID, bz], r: 0.2, m: 0.6, seg: (m) => xf(sl, m) }));
     }
     return {
       parts: P, clip: halfCut(cut), focus: null, gridStep: 5,
@@ -613,7 +613,7 @@ function boot() {
     P.push(mk("Cylinder head", extrude(outline(), 40), 0xb9c1cc, Object.assign({ rot: flat, pos: [0, DECK, 0] }, BL)));
     P.push(mk("Cam cover", new THREE.BoxGeometry(Math.max(60, Lb - 50), 36, 70), 0x8d96a3, Object.assign({ pos: [cx, DECK + 58, 0] }, BL)));
     PX.forEach((px) => {
-      P.push(mk("Spark plug", new THREE.CylinderGeometry(7, 7, 38, 24), 0xe3e6ea, { r: 0.35, m: 0.5, pos: [px, DECK + 95, 0] }));
+      P.push(mk("Spark plug", new THREE.CylinderGeometry(7, 7, 38, 24), 0xcfd9ea, { r: 0.35, m: 0.5, pos: [px, DECK + 95, 0] }));
       [-1, 1].forEach((s) => P.push(mk("Port", new THREE.CylinderGeometry(15, 15, 30, 32), MET, Object.assign({ rot: [Math.PI / 2, 0, 0], pos: [px, DECK + 22, s * 70] }, BL))));
     });
     const ml = Math.max(40, (PX[n - 1] - PX[0]) + 60);

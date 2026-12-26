@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 register("./stub-loader3.mjs", import.meta.url);
-const html = fs.readFileSync(path.join(here, "../frontend/studio.html"), "utf8");
+const html = fs.readFileSync(path.join(here, "../frontend/workspace.html"), "utf8");
 
 // ---------------------------------------------------------------- a permissive fake DOM (it models only what studio.js touches)
 class ClassList {
@@ -56,7 +56,7 @@ globalThis.document = { getElementById: getById, createElement: (t) => new FakeE
 globalThis.localStorage = memory; globalThis.sessionStorage = memory;
 Object.defineProperty(globalThis, "navigator", { value: { userAgent: "Mozilla/5.0 (Linux; Android 14) Mobile", platform: "Linux", maxTouchPoints: 5, clipboard: {} }, configurable: true });
 globalThis.matchMedia = () => ({ matches: true, addEventListener() {}, addListener() {} });
-globalThis.location = { search: "?demo=1", hash: "", href: "https://x.test/studio.html?demo=1", pathname: "/studio.html", origin: "https://x.test" };
+globalThis.location = { search: "?demo=1", hash: "", href: "https://x.test/workspace.html?demo=1", pathname: "/workspace.html", origin: "https://x.test" };
 globalThis.innerWidth = 400; globalThis.innerHeight = 800; globalThis.devicePixelRatio = 1;
 globalThis.requestAnimationFrame = () => 0; globalThis.cancelAnimationFrame = () => {};
 globalThis.ResizeObserver = class { observe() {} disconnect() {} }; globalThis.IntersectionObserver = globalThis.ResizeObserver; globalThis.MutationObserver = globalThis.ResizeObserver;
@@ -83,7 +83,7 @@ test("boots in demo mode with no errors, and Home is the first screen", () => {
   assert.match(inner, /What are we engineering today\?/); assert.match(inner, /Start designing/);
   assert.equal(byId.get("main").classList.contains("is-home"), true);
   assert.match(inner, /Good (morning|afternoon|evening)|Hello/);
-  assert.match(inner, /Two quick questions/);                         // a first visit shows the welcome choices
+  assert.ok(!/Two quick questions/.test(inner));
   assert.equal((inner.match(/data-say="/g) || []).length, 4);
 });
 
@@ -98,21 +98,6 @@ test("starting with an empty prompt asks for a description and sends nothing", a
   await byId.get("threadInner").fire("click", { target: { closest: (s) => (s === "[data-home-send]" ? {} : null) } });
   assert.match(toast.textContent, /Describe what you want to design/);
   assert.equal(byId.get("main").classList.contains("is-home"), true);
-});
-
-test("onboarding choices are saved on this device and change the examples", async () => {
-  const t = byId.get("threadInner");
-  const pick = (attr, key, val) => ({ target: { closest: (s) => (s === `[${attr}]` ? { dataset: { [key]: val } } : null) } });
-  await t.fire("click", pick("data-onb-field", "onbField", "machine"));
-  assert.match(t.innerHTML, /Wheelbarrow/); assert.match(t.innerHTML, /class="chip on" aria-pressed="true" data-onb-field="machine"/);
-  await t.fire("click", pick("data-onb-level", "onbLevel", "new"));
-  assert.match(t.innerHTML, /New to CAD\? Just say what it should do/);
-  assert.deepEqual(JSON.parse(store.get("nitocad_home_v1")), { done: false, field: "machine", level: "new" });
-  await t.fire("click", pick("data-onb-field", "onbField", "machine"));      // tapping again clears it
-  assert.ok(!/Wheelbarrow/.test(t.innerHTML));
-  await t.fire("click", { target: { closest: (s) => (s === "[data-onb-done]" ? {} : null) } });
-  assert.ok(!/Two quick questions/.test(t.innerHTML));
-  assert.equal(JSON.parse(store.get("nitocad_home_v1")).done, true);
 });
 
 test("a field chip seeds the prompt and focuses it", async () => {

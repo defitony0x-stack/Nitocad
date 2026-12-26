@@ -135,22 +135,13 @@ export function homeHtml(data) {
   const examples = examplesFor(ob.field);
   const recent = recentProjects(data.chats, data.now.getTime(), 3);
 
-  const onboarding = ob.done ? "" :
-    `<section class="home-card home-onb" aria-label="Getting started"><div class="home-onb-top"><b>Welcome. Two quick questions.</b><button type="button" class="home-link" data-onb-done>Skip</button></div>` +
-    `<p class="home-q">What do you want to make?</p><div class="home-chips">${FIELDS.map((f) => `<button type="button" class="chip${ob.field === f.id ? " on" : ""}" aria-pressed="${ob.field === f.id}" data-onb-field="${f.id}">${esc(f.label)}</button>`).join("")}</div>` +
-    `<p class="home-q">How familiar are you with CAD?</p><div class="home-chips">${LEVELS.map((l) => `<button type="button" class="chip${ob.level === l.id ? " on" : ""}" aria-pressed="${ob.level === l.id}" data-onb-level="${l.id}">${esc(l.label)}</button>`).join("")}</div>` +
-    `<div class="home-onb-foot"><button type="button" class="btn btn-primary btn-sm" data-onb-done>Done</button></div></section>`;
-
+  const cur = (data.tiers || []).find((t) => t.on);
   const tiers = (data.tiers || []).length ?
-    `<div class="home-tiers" role="radiogroup" aria-label="AI for this design"><span class="home-tiers-lbl">AI</span>${data.tiers.map((t) =>
-      `<button type="button" role="radio" aria-checked="${!!t.on}" class="chip${t.on ? " on" : ""}${t.usable ? "" : " off"}" data-home-tier="${attr(esc, t.id)}"${t.usable ? "" : ' aria-disabled="true"'}>${esc(t.label)}${t.meta ? `<small> ${esc(t.meta)}</small>` : ""}</button>`).join("")}</div>` : "";
-
-  const hint = ob.level && LEVEL_HINT[ob.level] ? `<p class="home-hint">${esc(LEVEL_HINT[ob.level])}</p>` : "";
+    `<details class="home-ai"><summary aria-label="AI for this design">${esc(cur ? cur.label : "Choose AI")}</summary><div>${data.tiers.map((t) =>
+      `<button type="button" aria-pressed="${!!t.on}" class="${t.on ? "on" : ""}${t.usable ? "" : " off"}" data-home-tier="${attr(esc, t.id)}"${t.usable ? "" : ' aria-disabled="true"'}>${esc(t.label)}${t.meta ? `<small> ${esc(t.meta)}</small>` : ""}</button>`).join("")}</div></details>` : "";
 
   const cards = examples.map(([t, p, shape, cat]) =>
     `<button type="button" class="home-ex" data-say="${attr(esc, p)}"><span class="home-thumb" aria-hidden="true">${data.thumb(shape)}</span><b>${esc(t)}</b><small>${esc(cat)}</small></button>`).join("");
-
-  const fields = FIELDS.map((f) => `<button type="button" class="chip${ob.field === f.id ? " on" : ""}" data-home-seed="${attr(esc, f.seed)}">${esc(f.label)}</button>`).join("");
 
   const list = recent.length ?
     recent.map((r) => `<button type="button" class="home-recent" data-home-open="${attr(esc, r.id)}"><span class="home-thumb sm" aria-hidden="true">${data.thumb(r.shape)}</span><span class="home-recent-t"><b>${esc(r.title)}</b><small>${esc(r.kind)} &middot; ${esc(r.when)}</small></span><svg class="icon chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>`).join("") :
@@ -160,14 +151,12 @@ export function homeHtml(data) {
 
   return `<section class="home" aria-label="Home">` +
     `<p class="home-eyebrow">Your engineering workspace</p><h1>${esc(hello)}</h1><p class="home-sub">What are we engineering today?</p>` +
-    onboarding +
     `<section class="home-card home-prompt" aria-label="Start a design"><label class="home-q" for="homeInput">What would you like to design?</label>` +
     `<textarea id="homeInput" rows="3" maxlength="10000" placeholder="Describe your idea in plain English. Include sizes, material and what it should do..." aria-label="Describe your design">${esc(data.typed || "")}</textarea>` +
-    tiers + hint +
+    tiers +
     `<div class="home-prompt-row"><button type="button" class="chip" data-home-attach>Attach a file</button><button type="button" class="btn btn-primary" data-home-send>Start designing</button></div>` +
     `<p class="home-fine">Previews and changes are free. Generate the full files when you are ready. Check dimensions before you manufacture.</p></section>` +
     `<div class="home-head"><h2>Start with an example</h2></div><div class="home-grid">${cards}</div>` +
-    `<div class="home-head"><h2>What are you making?</h2></div><div class="home-chips">${fields}</div>` +
     `<div class="home-head"><h2>Recent projects</h2>${recent.length ? '<button type="button" class="home-link" data-home-nav="projects">View all</button>' : ""}</div><div class="home-list">${list}</div>` +
     nav + `</section>`;
 }

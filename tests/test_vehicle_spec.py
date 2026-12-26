@@ -32,7 +32,7 @@ def test_examples_expand_and_pass_the_planner_validator():
     assert cart["ok"], cart["errors"]
     names = [p["name"] for p in loco["parts"]]
     assert len(names) == len(set(names))
-    assert {"wheel_l_1", "wheel_l_2", "wheel_r_1", "wheel_r_2"} <= set(names)
+    assert {"wheel_left_1", "wheel_left_2", "wheel_right_1", "wheel_right_2"} <= set(names)
     assert set(loco["assemblies"]) == {"loco", "tender"}
     assert loco["fixed"] == {"loco": "chassis", "tender": "tender_frame"}
     assert [e["name"] for e in loco["external"]] == ["coupling_pin"]          # external parts are kept out of the planner list
@@ -45,7 +45,7 @@ def test_overrides_change_the_result_and_are_bounded():
     b = V.expand_vehicle(base, {"gauge": 45})
     assert b["ok"] and b["params"]["axle_len"] > a["params"]["axle_len"]
     y = {p["name"]: p["position"][1] for p in b["parts"]}
-    assert y["wheel_l_1"] == -y["wheel_r_1"] and y["wheel_l_1"] > a["parts"][0]["position"][1] * 0 + 20
+    assert y["wheel_left_1"] == -y["wheel_right_1"] and y["wheel_left_1"] > a["parts"][0]["position"][1] * 0 + 20
     bad = V.expand_vehicle(base, {"gauge": 9999})
     assert not bad["ok"] and any("gauge" in e for e in bad["errors"])
     assert not V.expand_vehicle(base, {"nope": 1})["ok"]
@@ -100,7 +100,7 @@ def test_repeat_and_mirror_naming_and_positions():
     r = V.expand_vehicle(s)
     assert r["ok"], r["errors"]
     pos = {p["name"]: list(p["position"]) for p in r["parts"]}
-    assert len(pos) == 6 and pos["post_3_l"] == [20.0, 5.0, 0.0] and pos["post_3_r"] == [20.0, -5.0, 0.0]
+    assert len(pos) == 6 and pos["post_3_left"] == [20.0, 5.0, 0.0] and pos["post_3_right"] == [20.0, -5.0, 0.0]
 
 
 def test_no_part_cap_but_a_runaway_guard():
@@ -178,3 +178,37 @@ def test_mate_misuse_is_reported():
     assert any("no effect on a mated part" in e for e in V.expand_vehicle(stepped)["errors"])
     ext = {"name": "m", "components": [{"id": "x", "source": {"query": "bolt"}, "mate": {"type": "face", "to": "y", "face": "+Z"}}]}
     assert any("placed by position" in e for e in V.expand_vehicle(ext)["errors"])
+
+
+def test_counts_from_expressions_are_whole_numbers():
+    """"teeth": "=88/2" gives 44.0 and the gear template then failed with
+    "'float' object cannot be interpreted as an integer" the moment a staged build reached the drivetrain."""
+    spec = {"name": "t", "params": {"ring": {"default": 88, "min": 20, "max": 200}}, "components": [
+        {"id": "g", "type": "gear", "assembly": "a", "position": [0, 0, 0],
+         "parameters": {"module": 2, "teeth": "=ring/2", "thickness_mm": 10, "bore_diameter_mm": 8}}]}
+    ex = V.expand_vehicle(spec)
+    teeth = ex["parts"][0]["parameters"]["teeth"]
+    assert ex["ok"] and teeth == 44 and type(teeth) is int
+
+
+def test_a_fractional_count_is_rounded_and_reported():
+    spec = {"name": "t", "components": [{"id": "g", "type": "gear", "assembly": "a", "position": [0, 0, 0],
+            "parameters": {"module": 2, "teeth": "=89/2", "thickness_mm": 10, "bore_diameter_mm": 8}}]}
+    ex = V.expand_vehicle(spec)
+    assert type(ex["parts"][0]["parameters"]["teeth"]) is int
+    assert any("whole number" in w for w in ex["warnings"])
+
+
+def test_no_shipped_example_or_module_hands_a_float_to_an_integer_parameter():
+    import glob, json
+    cat = V._default_catalog()
+    paths = sorted(glob.glob("vehicles/examples/*.json")) + sorted(glob.glob("vehicles/modules/*.json"))
+    for f in paths:
+        s = json.load(open(f))
+        spec = s if "name" in s and "components" in s and "module" not in s else {
+            "name": "t", "components": [{"id": "m", "module": f.split("/")[-1][:-5], "assembly": "a", "position": [0, 0, 0], "params": {}}]}
+        for p in V.expand_vehicle(spec)["parts"]:
+            for k, v in p["parameters"].items():
+                d = cat.get(p["part_type"], {}).get(k)
+                if isinstance(d, int) and not isinstance(d, bool):
+                    assert isinstance(v, int) and not isinstance(v, bool), (f, p["name"], k, v)

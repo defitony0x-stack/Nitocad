@@ -31,7 +31,7 @@ INDEXED = {
     "pricing.html": "/pricing.html",
     "exports.html": "/exports.html",
     "whitepaper.html": "/whitepaper.html",
-    "studio.html": "/studio.html",
+    "workspace.html": "/workspace.html",
     "civil.html": "/civil.html",
     "text-to-cad.html": "/text-to-cad.html",
     "b-rep-vs-mesh.html": "/b-rep-vs-mesh.html",
@@ -48,7 +48,7 @@ HOME_DESC = ("Turn plain-English descriptions into 3D CAD models. NitoCAD builds
              "version against your requirements with PASS, FAIL or UNKNOWN, and exports STEP, IGES, DXF, PDF and STL.")
 
 NAV = ('<a href="index.html">Home</a><a href="pricing.html">Pricing</a><a href="exports.html">Exports</a>'
-       '<a href="whitepaper.html">White paper</a><a href="studio.html" class="btn btn-primary">Open CAD Studio</a>')
+       '<a href="whitepaper.html">White paper</a><a href="workspace.html" class="btn btn-primary">Open CAD Studio</a>')
 
 
 def esc(s: str) -> str:

@@ -149,6 +149,7 @@ def holes_in_step(path: str) -> int | None:
 def make_builder(mode: str, workdir: Path, formats: list[str]) -> Callable[[str], Outcome]:
     """Build prompts through the real generator, in a scratch database and output folder."""
     os.environ.setdefault("DB_PATH", str(workdir / "bench.db"))
+    os.environ["CAD_ENGINE"] = "templates"          # these two modes score the template path; --mode code scores the code engine
     os.environ.setdefault("OUTPUT_DIR", str(workdir / "out"))
     try:
         import cadquery  # noqa: F401
@@ -189,6 +190,48 @@ def make_builder(mode: str, workdir: Path, formats: list[str]) -> Callable[[str]
             out.size_mm = [bb["xmax"] - bb["xmin"], bb["ymax"] - bb["ymin"], bb["zmax"] - bb["zmin"]]
         if out.completed and r.get("step_file"):
             out.holes = holes_in_step(r["step_file"])
+        return out
+
+    return build
+
+
+def spread(cases: list[dict], n: int) -> list[dict]:
+    """About n cases taken evenly across the list, so a small run still covers every part type."""
+    return cases if n >= len(cases) else [cases[i * len(cases) // n] for i in range(n)]
+
+
+def make_code_builder(workdir: Path, llm: Any = None) -> Callable[[str], Outcome]:
+    """Build prompts through the code engine (the AI writes CadQuery), measured the same way as the template paths."""
+    import asyncio
+
+    import codegen_llm
+    import codegen_run
+
+    if llm is None:
+        import ai_models
+        from config import get_settings
+        llm = ai_models.make_llm(ai_models.find(get_settings(), "basic:deepseek"), get_settings())
+        if llm is None:
+            sys.exit("DEEPSEEK_API_KEY is not set")
+
+    def build(prompt: str) -> Outcome:
+        t0 = time.perf_counter()
+        r = asyncio.run(codegen_llm.generate(prompt, llm, codegen_run.run, exports=("step",), measure=True))
+        seconds = time.perf_counter() - t0
+        if r.get("infra"):
+            sys.exit("The AI could not be reached, so the run was stopped instead of scoring misses.")
+        out = Outcome(success=bool(r.get("ok")), seconds=seconds, retries=max(0, r.get("attempts", 1) - 1), parser="code",
+                      error=None if r.get("ok") else " | ".join(r.get("errors") or []))
+        if not out.success:
+            return out
+        result = r["result"]
+        stats = result.get("stats") or {}
+        out.valid = bool(stats.get("valid") and stats.get("solids") == 1)
+        out.volume_mm3, out.size_mm = stats.get("volume"), stats.get("size")
+        if result.get("step"):
+            path = workdir / "code.step"
+            path.write_bytes(result["step"])
+            out.holes = holes_in_step(str(path))
         return out
 
     return build
@@ -279,6 +322,8 @@ def markdown(s: dict, delta: dict | None = None) -> str:
     cost = "not measured (no prices given)" if s["cost_usd_per_part"] is None else f"${s['cost_usd_per_part']:.5f} per part"
     if s["mode"] == "rules":
         cost = "$0 (no AI used)"
+    elif s["mode"] == "code":
+        cost = "not measured (token use is not reported on the code path)"
     lines = [f"# Geometry benchmark{' ' + s['label'] if s['label'] else ''}", "",
              f"{s['cases']} prompts, {s['mode']} parser. Every prompt is built with CadQuery and the finished solid is measured.", "",
              "| Measure | Result |", "|---|---|",
@@ -307,7 +352,9 @@ def _signed(x: float | None, pct: bool = True) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--mode", choices=["rules", "llm"], default="rules")
+    ap.add_argument("--mode", choices=["rules", "llm", "code"], default="rules")
+    ap.add_argument("--cases", default=str(CASES), help="the prompts to score (default: the held-out set)")
+    ap.add_argument("--sample", type=int, help="run N cases spread across all part types")
     ap.add_argument("--label", default="", help="a name for this run, for example the release")
     ap.add_argument("--only", help="run only this part type")
     ap.add_argument("--limit", type=int, help="run only the first N cases")
@@ -323,17 +370,22 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--verbose", action="store_true", help="print every miss as it happens")
     args = ap.parse_args(argv)
 
-    cases, tol = load_cases()
+    cases, tol = load_cases(Path(args.cases))
     if args.only:
         cases = [c for c in cases if c["part_type"] == args.only]
     if args.limit:
         cases = cases[: args.limit]
+    if args.sample:
+        cases = spread(cases, args.sample)
     if not cases:
         sys.exit("no cases selected")
 
     with tempfile.TemporaryDirectory(prefix="nitocad-bench-") as tmp:
-        build = make_builder(args.mode, Path(tmp), [f.strip() for f in args.formats.split(",") if f.strip()])
-        build("cube 10 mm")                                    # warm the kernel so the first case is not charged for the import
+        if args.mode == "code":
+            build = make_code_builder(Path(tmp))
+        else:
+            build = make_builder(args.mode, Path(tmp), [f.strip() for f in args.formats.split(",") if f.strip()])
+            build("cube 10 mm")                                # warm the kernel so the first case is not charged for the import
 
         def progress(i: int, n: int, case: dict, score: dict) -> None:
             if args.verbose and not score["correct"]:

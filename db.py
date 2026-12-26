@@ -71,9 +71,16 @@ def _now() -> str:
 
 @contextmanager
 def get_conn():
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(DB_PATH, timeout=10)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
+    # WAL lets the admin dashboard read while a build is writing, instead of
+    # one blocking the other. It is stored in the DB file, so this is a cheap
+    # no-op after the first call. Fine on a Railway volume (local disk). Do not
+    # use WAL if DB_PATH ever points at a network share.
+    conn.execute("PRAGMA journal_mode = WAL")
+    conn.execute("PRAGMA synchronous = NORMAL")
+    conn.execute("PRAGMA busy_timeout = 10000")
     try:
         yield conn
         conn.commit()
@@ -363,6 +370,21 @@ def grant_topup_credits(wallet_address: str, credits: int, payment_ref: str) -> 
     """Non-expiring credits for a verified payment. payment_ref (the Bachs charge
     id) makes a replayed webhook grant nothing the second time. True if granted."""
     return _ledger.grant(wallet_address.lower(), "topup", credits, payment_ref)
+
+
+def claw_back_payment(charge_id: str, money: str | None, ref: str) -> dict[str, Any] | None:
+    """Take back the credits of a refunded or lost-dispute top-up, in proportion to the money returned. Returns None when
+    the charge is not a top-up (a plan payment), which needs a person to look at it."""
+    key = f"bachs:{charge_id}"
+    size = _ledger.topup_size(key)
+    if size is None:
+        return None
+    price = next((float(p["usd"]) for p in settings.topup_packs.values() if p["credits"] == size), None)
+    try:
+        share = float(money) / price if money is not None and price else 1.0
+    except ValueError:
+        share = 1.0
+    return _ledger.claw_back(key, share, ref)
 
 
 def init_db() -> None:
@@ -1167,6 +1189,17 @@ def add_credits(wallet_address: str, amount: int) -> int:
     return get_credit_balance(wallet_address)
 
 
+def gift_credits(wallet_address: str, amount: int, ref: str | None = None) -> tuple[bool, int]:
+    """Owner gift into the purchased pool (never expires). With a `ref`, repeating
+    the same ref grants nothing, so a double tap or a retried request cannot gift
+    twice. Returns (granted, purchased balance now)."""
+    if amount <= 0:
+        raise ValueError("gift amount must be positive")
+    key = f"gift:{ref}" if ref else str(uuid.uuid4())
+    granted = _ledger.grant(wallet_address.lower(), "topup", amount, key)
+    return granted, get_credit_balance(wallet_address)
+
+
 def consume_credit(wallet_address: str, amount: int = 1) -> bool:
     """Spends `amount` purchased credits atomically. True if the wallet could
     pay. Subscription credits are not touched, use consume_credit_waterfall
@@ -1530,6 +1563,21 @@ def charge_generation(wallet_address: str, ai_tier: str | None = None) -> str | 
                     return "subscription_daily"
 
     return _reserve(wallet_address, 1, "purchased")
+
+
+def charge_build(wallet_address: str, ai_tier: str = "basic") -> str | None:
+    """Pay for one AI-written build made outside the chat (/generate and automation), at the same tier price as the chat.
+    Legacy daily-allowance plans keep their allowance. Undo with refund_generation."""
+    import ai_models
+    import engine_config
+    if not engine_config.code_first():
+        return charge_generation(wallet_address)
+    sub = get_subscription(wallet_address)
+    if sub is not None and sub["tier"] not in _PLAN_TIERS and is_subscription_entitled(wallet_address):
+        cfg = settings.subscription_tiers.get(sub["tier"]) or {}
+        if not cfg.get("monthly_credits"):
+            return charge_generation(wallet_address)
+    return charge_credits(wallet_address, ai_models.generate_credits(settings, ai_tier), ai_tier=ai_tier)
 
 
 def refund_generation(wallet_address: str, charged_pool: str | None) -> None:

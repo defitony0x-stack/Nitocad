@@ -20,12 +20,16 @@ from .aerospace_vehicle import (
 )
 from .civil import generate_road_segment, generate_box_culvert, generate_retaining_wall
 from .pcb import generate_pcb_board
+from .enclosure import generate_enclosure
+from .shipping_crate import generate_shipping_crate
 from .fasteners import generate_hex_bolt, generate_socket_cap_screw, generate_hex_nut
 from .building_part import generate_building
 from .feature_tree_part import generate_feature_tree
+from .tapered_tray import generate_tapered_tray
 from .standard_parts import generate_fastener, generate_asme_flange, generate_key, generate_o_ring, generate_std_bearing
 
 TEMPLATES = {
+    "tapered_tray": generate_tapered_tray,
     # Basic parts
     "motor_mount": generate_motor_mount,
     "l_bracket": generate_l_bracket,
@@ -92,6 +96,12 @@ TEMPLATES = {
 
     # Electronics: a circuit board as a 3D solid (see pcb/ and cad_templates/pcb.py)
     "pcb_board": generate_pcb_board,
+
+    # Electronics enclosure: a printable case and lid sized to a dev board (see enclosure/ and cad_templates/enclosure.py)
+    "enclosure": generate_enclosure,
+
+    # Shipping crate pre-design for a machine of given size and mass (see shipping/ and cad_templates/shipping_crate.py)
+    "shipping_crate": generate_shipping_crate,
 
     # Standard fasteners (dimensions from standards.py)
     "hex_bolt": generate_hex_bolt,

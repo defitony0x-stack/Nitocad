@@ -13,6 +13,7 @@ import db
 import exporters
 import storage
 import import_ops
+import engine_config
 import import_store
 import assembly as assembly_mod
 import assembly_parser
@@ -58,6 +59,11 @@ logger = get_logger(__name__)
 MAX_OPERATIONS_PER_REQUEST = 25
 
 
+# Templates that return SEVERAL solids by design (an unfused compound). The merged mesh of such a part is never one
+# closed shell, and "exactly one solid" does not apply, so they are verified solid by solid, like an assembly.
+MULTI_SOLID_PART_TYPES = frozenset({"assembly", "building", "jet_aircraft", "turbofan_engine"})
+
+
 class CADGenerator:
     """Main CAD generation engine."""
 
@@ -68,6 +74,13 @@ class CADGenerator:
     def generate_from_text(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
         """See _generate_from_text. This wrapper says whose attached files a part may read."""
         with import_store.owner(kwargs.get("user_id") or "default"):
+            text = args[0] if args else kwargs.get("description", "")
+            # Code first for every paid text request. Parsed specs, drafts and free previews keep the template path.
+            if (engine_config.code_first() and kwargs.get("endpoint", "paid") == "paid" and kwargs.get("preparsed") is None
+                    and not kwargs.get("draft") and not engine_config.is_specialised(text)):
+                import code_engine
+                return code_engine.generate(self, text, kwargs.get("user_id") or "default", api_key=kwargs.get("api_key"),
+                                            model=kwargs.get("model"))
             return self._generate_from_text(*args, **kwargs)
 
     def _generate_from_text(
@@ -231,12 +244,14 @@ class CADGenerator:
             elif params.part_type == "assembly" and assembly_route(params.parameters) == "mated":
                 # Fail-closed: interfaces that do not fit, or solids that collide, raise instead of
                 # quietly becoming a different assembly.
-                export_paths, assembly_report, resolved_spec, assembly_checks_data = self._generate_resolved_assembly(
+                export_paths, assembly_report, resolved_spec, assembly_checks_data, placed_parts = self._generate_resolved_assembly(
                     mated_spec(params.parameters), resolved_formats
                 )
                 # Store the RESOLVED spec (auto-corrections applied) with the job, so the exact
-                # assembly can be rebuilt on demand.
-                params.parameters = {"assembly": resolved_spec}
+                # assembly can be rebuilt on demand. "placed" is the same assembly as a placed parts list with the
+                # interface mate that placed each part, so it explodes, takes joints and subassemblies the way a
+                # coupled assembly does (coupling.py). The rebuild still goes through "assembly".
+                params.parameters = {"assembly": resolved_spec, "placed": placed_parts}
                 params.warnings = list(params.warnings) + [
                     f["message"] for f in assembly_report["findings"] if f["severity"] == "warning"
                 ]
@@ -248,6 +263,8 @@ class CADGenerator:
                     given = (params.parameters or {}).get("parts")
                     if given:   # the chat planner named the parts
                         layout = (params.parameters or {}).get("layout") or "row"
+                        if layout == "row" and any(isinstance(p, dict) and p.get("mate") for p in given):
+                            layout = "coupled"      # parts that say what they sit on are placed by their mates, never spread in a row
                         parts_spec = assembly_spec_from_parts(given, layout=layout)
                     else:       # read them out of the description
                         layout = "row"
@@ -255,7 +272,10 @@ class CADGenerator:
                 except Exception as exc:  # noqa: BLE001
                     raise AssemblyError(f"Assembly construction failed: {exc}") from exc
                 params.parameters = {"parts": parts_spec, "layout": layout}
-                export_paths, assembly_checks_data = self._generate_assembly(parts_spec, resolved_formats)
+                # A coupled assembly is placed part on part, so a part touching nothing is a real fault there.
+                # Row and custom layouts keep the old behaviour (see design_inspect.summary for what they say).
+                export_paths, assembly_checks_data = self._generate_assembly(
+                    parts_spec, resolved_formats, check_floating=(layout == "coupled"))
                 workplane_for_verify = None
             else:
                 try:
@@ -304,10 +324,35 @@ class CADGenerator:
                     warnings=["Attached files are checked when they are read, not for a single watertight solid"],
                 )
             else:
+                multi_part = params.part_type in MULTI_SOLID_PART_TYPES or (
+                    isinstance(params.parameters, dict)
+                    and (bool(params.parameters.get("vehicle")) or len(params.parameters.get("parts") or []) > 1)
+                )
+                if workplane_for_verify is not None and not multi_part:
+                    # Any other template that turned out to return several solids is treated the same way.
+                    try:
+                        multi_part = len(workplane_for_verify.solids().vals()) > 1
+                    except Exception:  # noqa: BLE001
+                        pass
+                if multi_part and workplane_for_verify is not None:
+                    # A single template that returns several solids (aircraft, engine): check each solid on its own
+                    # (valid, closed surface) instead of "exactly one solid" and the merged mesh.
+                    from geometry_verify import verify_solids
+                    pchecks, perrors, pmeasured = verify_solids([(params.part_type, workplane_for_verify.val())])
+                    if perrors:
+                        raise GeometryValidationError(
+                            "Post-build geometry verification failed: " + "; ".join(perrors),
+                            details={"verification": {"passed": False, "checks": pchecks, "errors": perrors,
+                                                      "measured": pmeasured}},
+                        )
+                    workplane_for_verify = None
                 vreport = verify_geometry(
                     solid=workplane_for_verify,
                     stl_path=stl_path,
                     expected=None,  # expected volume/bbox filled when compiler provides them
+                    # A vehicle, an assembly or any multi-solid part: its solids are verified one by one, and the
+                    # merged mesh is never tested for being watertight.
+                    multi_part=multi_part,
                 )
             if not vreport.passed:
                 raise GeometryValidationError(
@@ -452,7 +497,7 @@ class CADGenerator:
         return {"stl": path}, stats
 
     def _generate_assembly(
-        self, parts_spec: "list[dict] | str", formats: list[str]
+        self, parts_spec: "list[dict] | str", formats: list[str], *, check_floating: bool = False
     ) -> tuple[dict[str, Path], dict]:
         """Build an assembly and export `formats`. Pass the parts list. A plain
         description string is still accepted and parsed, for older callers.
@@ -463,11 +508,11 @@ class CADGenerator:
                     parts_spec = normalize_assembly_spec(parse_assembly_description(parts_spec))
                 assembly = generate_assembly(parts_spec)
             with log_duration(logger, "assembly_checks"):
-                checks = self._assembly_checks(assembly, parts_spec, check_floating=False)
+                checks = self._assembly_checks(assembly, parts_spec, check_floating=check_floating)
         except Exception as exc:  # noqa: BLE001
             raise AssemblyError(f"Assembly construction failed: {exc}") from exc
         paths = self._export_assembly(assembly, f"assembly_{uuid.uuid4().hex}", formats,
-                                      bom=(checks or {}).get("bom"))
+                                      bom=(checks or {}).get("bom"), verify_parts=True)
         return paths, checks
 
     @staticmethod
@@ -537,20 +582,25 @@ class CADGenerator:
 
     def _generate_resolved_assembly(self, spec: dict, formats: list[str]):
         """Interface-driven assembly: resolve, gate, build, export. Returns
-        (export_paths, report, resolved_spec)."""
+        (export_paths, report, resolved_spec, checks, placed_parts)."""
         assembly, resolved, report = self._resolve_and_build_assembly(spec)
         placed = [{"name": p["id"], "part_type": p["part_type"], "parameters": p["parameters"]}
                   for p in resolved.resolved_spec()["parts"]]
         checks = self._assembly_checks(assembly, placed, check_floating=True)
         export_paths = self._export_assembly(assembly, f"assembly_{uuid.uuid4().hex}", formats,
-                                             bom=(checks or {}).get("bom"))
-        return export_paths, report, resolved.resolved_spec(), checks
+                                             bom=(checks or {}).get("bom"), verify_parts=True)
+        import coupling
+        return export_paths, report, resolved.resolved_spec(), checks, coupling.placed_parts_from_resolved(resolved)
 
     def _export_assembly(
-        self, assembly: "cq.Assembly", base_name: str, formats: list[str], bom: dict | None = None
+        self, assembly: "cq.Assembly", base_name: str, formats: list[str], bom: dict | None = None,
+        verify_parts: bool = False,
     ) -> dict[str, Path]:
         """Write `formats` for a built assembly as `<base_name>.<ext>`. Shared by
-        first-time generation and by on-demand re-export of a stored job."""
+        first-time generation and by on-demand re-export of a stored job.
+
+        verify_parts=True checks every part on its own (valid solid, closed surface) before anything is written.
+        Vehicles and other multi-part builds are verified this way, never as one merged mesh."""
         compound = assembly.toCompound()
         # Per-part shapes (name, world-located shape) for the multi-part
         # DXF/PDF drawing path - see assembly.get_assembly_parts and the
@@ -562,6 +612,19 @@ class CADGenerator:
                 parts = get_assembly_parts(assembly)
         except Exception as exc:  # noqa: BLE001
             raise AssemblyError(f"Failed to enumerate assembly parts: {exc}") from exc
+
+        if verify_parts:
+            from geometry_verify import verify_solids
+            with log_duration(logger, "assembly_part_verify", parts=len(parts)):
+                pchecks, perrors, pmeasured = verify_solids(parts)
+            if perrors:
+                logger.warning("assembly part verification failed",
+                               extra={"errors": perrors, "checks": pchecks, "measured": pmeasured})
+                raise GeometryValidationError(
+                    "Post-build geometry verification failed: " + "; ".join(perrors),
+                    details={"verification": {"passed": False, "checks": pchecks, "errors": perrors,
+                                              "measured": pmeasured}},
+                )
 
         try:
             with log_duration(logger, "assembly_export", formats=",".join(formats)):
@@ -692,6 +755,10 @@ class CADGenerator:
             # across redeploys (see storage.py), so this only helps within
             # one running process, not a durability guarantee.
             return out_path, part_type
+
+        if part_type == "codegen":
+            import code_engine
+            return code_engine.export(self, job, resolved_fmt, out_path), part_type
 
         if part_type == "imported":
             import json as _json

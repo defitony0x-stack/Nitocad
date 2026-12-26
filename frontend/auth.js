@@ -199,11 +199,11 @@
       st.id = "nitoWelcomeCss";
       st.textContent =
         ".nito-welcome{position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:9999;width:min(560px,calc(100% - 24px));" +
-        "display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:14px;background:#111;color:#fff;" +
-        "box-shadow:0 18px 50px -18px rgba(0,0,0,.55);font:500 14px/1.4 'IBM Plex Sans',system-ui,sans-serif;animation:nitoWelcomeIn .35s ease}" +
+        "display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:14px;background:#0d1729;color:#ffffff;" +
+        "box-shadow:0 18px 50px -18px rgba(0,0,0,.55);font:500 14px/1.4 'Archivo',system-ui,sans-serif;animation:nitoWelcomeIn .35s ease}" +
         ".nito-welcome b{font-weight:700}.nito-welcome .nw-txt{flex:1}.nito-welcome small{display:block;opacity:.75;font-weight:400;margin-top:2px}" +
-        ".nito-welcome button{background:#fff;color:#111;border:0;border-radius:9px;padding:8px 12px;font:600 13px inherit;cursor:pointer}" +
-        ".nito-welcome .nw-x{background:transparent;color:#fff;opacity:.7;padding:4px 8px;font-size:18px}" +
+        ".nito-welcome button{background:#ffffff;color:#0d1729;border:0;border-radius:9px;padding:8px 12px;font:600 13px inherit;cursor:pointer}" +
+        ".nito-welcome .nw-x{background:transparent;color:#ffffff;opacity:.7;padding:4px 8px;font-size:18px}" +
         "@keyframes nitoWelcomeIn{from{opacity:0;transform:translate(-50%,-12px)}to{opacity:1;transform:translate(-50%,0)}}";
       document.head.appendChild(st);
     }

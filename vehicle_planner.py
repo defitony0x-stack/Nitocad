@@ -30,12 +30,15 @@ import time
 from pathlib import Path
 from typing import Any, Callable
 
+import job_progress as JP
 import spec_library as SL
+import vehicle_decompose as VD
+import vehicle_dims as VDIM
 import vehicle_spec as VS
 
 LLM = Callable[[list[dict[str, str]]], str]
-MAX_DESCRIPTION = 2000
-MAX_EXAMPLE_CHARS = 9000
+MAX_DESCRIPTION = 10000
+MAX_EXAMPLE_CHARS = 16000      # the shipped car is about 13.5k (curved body, mounts, layouts); a longer example is left out of the prompt
 # Overall wall-clock budget for one plan (all attempts). The browser gives up at 170 s, so stay well under it.
 DEFAULT_TIME_BUDGET_S = 120.0
 # A retry is only started if at least this many seconds are left, since one model call can take that long.
@@ -53,12 +56,32 @@ Every derived value MUST be a string starting with "=" (write "=20", not 20).
 A component is one of:
   {"id","type","parameters":{...},"position":[x,y,z],"rotation":[rx,ry,rz],"assembly","material","fixed"}
   with optional "repeat":{"n","step":[dx,dy,dz]} (ids get _1.._n; i and n usable in formulas)
-  or "mirror":"y" (ids get _l/_r; only the y position flips, set rotation yourself)
+  or "mirror":"y" (ids get _left/_right, or _1_left with repeat; only the y position flips, set rotation yourself)
   or "mate":{"type":"face"|"coaxial","to":"earlier_part",...} instead of position (quarter-turn rotations only)
-  or "between":[[x,y,z],[x,y,z]] for tubes/shafts drawn from end point to end point (X-Z plane or along Y only)
+  or "between":[[x,y,z],[x,y,z]] for tubes/shafts drawn from end point to end point (any direction, including slanted in plan view; with "mirror" the right side is a true mirror image)
   {"id","module","params":{...},"position":[x,y,z],"assembly"}  places a reusable module (translation only)
-  {"id","source":{"provider","query"},"position":[x,y,z]}  an external part fetched later
-ids are lowercase snake_case. A part needs `position` OR `mate` OR `between`, never two.
+  {"id","source":{"provider","query"},"position":[x,y,z]}  an external part fetched later. Providers:
+    "cq_warehouse"     fasteners, bearings, chains, sprockets as editable solids (query like "hex nut", "ball bearing")
+    "freecad_library"  community STEP parts, real solids (query by part name, like "bearing 608")
+    "nvidia_simready"  simulation props such as boxes, tools, food, safety gear. Visual reference only, with no mass,
+                       fit or STEP, so use it only for scene props (query like "cardboard box")
+  Use the first two for anything that carries load or must fit.
+ids are lowercase snake_case. Name parts in full words: side as _left or _right (never _l or _r), corners as front_left (never fl, fr, rl, rr), a number before the side (side_glazing_1_left), and no prefix repeated on every part of a group. A part needs `position` OR `mate` OR `between`, never two.
+BUILD IN PARTS, NEVER IN ONE GO. The person will pull the vehicle apart, weigh it and draw it, so every system is its own set of parts:
+  * body: for a car, van, SUV or pickup place the "shaped_car_body" module once (a curved hollow skin with four doors),
+    or "shaped_coupe_body" for a sports car, supercar or coupe (two doors). Set wheelbase, wheel_dia, track and tyre_w to
+    match the wheels and belt_z above wheel_dia + 80. The older flat "car_body" module is only for plans that already use it.
+    The engine layout is the example's "lay" value: 0 engine in front, 1 engine behind the seats and ahead of the rear axle.
+    Never keep an example's sizes when the request names a make, a style or a size: use the real sizes given in the
+    request (a line starting REAL SIZE TO MATCH), and size the wheels to match. Any other body written as a convex polygon or rectangle extrude is hollowed automatically to a
+    2 to 3 mm wall, but it is still one part, so split what must come apart (doors, hatches, covers) into their own parts.
+  * wheels: tyre + hub + axle + bearings, one axle per axis. Every wheeled road vehicle (car, truck, bicycle, cart, wheelbarrow, bin)
+    must have a tyre part for each wheel, named like wheel_front_left_tyre; only rail or tracked vehicles have none. Exhaust, fuel tank, battery and seats are separate parts.
+  * give every system its own "assembly" name (body, wheels, powertrain, exhaust ...) and list an explode direction for
+    each moving part. At least 12 parts for a whole vehicle.
+  * when gears, a gearbox or a transmission are asked for, build real parts of type "gear" (two or more that mesh, on
+    shafts), each with keyway_width_mm, keyway_depth_mm and backlash_mm (about 0.05 x module). Do not replace them by a box.
+  * when an engine is asked for, use the piston_engine module or crankshaft + connecting_rod + piston parts.
 Use ONLY the part types and modules listed below, with their exact parameter names. If something you need does not
 exist, approximate it with what does and say so in `notes`. Add `checks` that would catch an impossible layout."""
 
@@ -128,7 +151,8 @@ def _feedback_message(errors: list[str]) -> str:
 
 def _run_loop(messages: list[dict[str, str]], llm: LLM, cat: dict[str, dict[str, Any]], module_dir: Path | None,
               max_attempts: int, time_budget_s: float | None = DEFAULT_TIME_BUDGET_S,
-              clock: Callable[[], float] | None = None) -> tuple[dict[str, Any] | None, list[dict[str, Any]], list[str], bool]:
+              clock: Callable[[], float] | None = None, request: str | None = None,
+              target: dict[str, Any] | None = None) -> tuple[dict[str, Any] | None, list[dict[str, Any]], list[str], bool]:
     """Ask, parse, validate, and send the exact errors back until a spec is valid, attempts run out, or the time
     budget leaves too little for another try. The last value is True when the budget ended the loop.
     One model call is still bounded only by the model's own timeout (AI_TIMEOUT_SECONDS)."""
@@ -145,6 +169,8 @@ def _run_loop(messages: list[dict[str, str]], llm: LLM, cat: dict[str, dict[str,
                 last_errors = last_errors + [f"planning stopped after {int(clock() - started)} s to stay inside the "
                                              f"{int(time_budget_s)} s time limit"]
             break
+        JP.step("Asking the AI for the parts list" if attempt == 1 else "Asking the AI to fix its plan",
+                None if attempt == 1 else f"try {attempt} of {max_attempts}")
         try:
             reply = llm(messages)
         except Exception as e:                                              # noqa: BLE001 - any model/network failure
@@ -159,6 +185,9 @@ def _run_loop(messages: list[dict[str, str]], llm: LLM, cat: dict[str, dict[str,
             history.append({"attempt": attempt, "errors": last_errors})
             messages.append({"role": "user", "content": _feedback_message(last_errors)})
             continue
+        if target:                  # the real sizes are applied to the plan, whatever sizes the model wrote
+            spec, _changed, _notes = VDIM.apply_target(spec, target)
+        JP.step("Checking the plan: sizes, fits and overlaps")
         ex = VS.expand_vehicle(spec, None, cat, module_dir)
         if not ex["ok"]:
             last_errors = ex["errors"]
@@ -166,6 +195,12 @@ def _run_loop(messages: list[dict[str, str]], llm: LLM, cat: dict[str, dict[str,
             messages.append({"role": "user", "content": _feedback_message(last_errors)})
             continue
         bad_checks = [c for c in ex["checks"] if c["status"] != "pass"]
+        if request is not None:            # a brand-new plan must be split into parts (vehicle_decompose); edits are not
+            bad_checks += [{"name": "split into parts", "status": "fail", "detail": d}
+                           for d in VD.coarse_issues(spec, ex, request)]
+        if target:
+            bad_checks += [{"name": "size", "status": "fail", "detail": d}
+                           for d in VDIM.size_issues(spec, VDIM.stored_target(spec) or target)]
         best = {"spec": spec, "expanded": ex, "bad_checks": bad_checks}
         history.append({"attempt": attempt, "errors": [], "failed_checks": [c["name"] for c in bad_checks]})
         if not bad_checks:
@@ -179,15 +214,18 @@ def plan_vehicle(description: str, llm: LLM, library: SL.SpecLibrary, *, max_att
                  catalog: dict[str, dict[str, Any]] | None = None, module_dir: Path | None = None,
                  k_examples: int = 2, save_candidate: bool = True,
                  time_budget_s: float | None = DEFAULT_TIME_BUDGET_S,
-                 clock: Callable[[], float] | None = None) -> dict[str, Any]:
+                 clock: Callable[[], float] | None = None, target: dict[str, Any] | None = None) -> dict[str, Any]:
+    """`target` (vehicle_dims.target_for) holds the real sizes the request asks for. It is put in the prompt, applied to
+    every plan the model returns, and checked, so a named make or a typed length is never lost on the way."""
     if not isinstance(description, str) or not 3 <= len(description.strip()) <= MAX_DESCRIPTION:
         return {"ok": False, "errors": [f"description must be 3 to {MAX_DESCRIPTION} characters"], "attempts": 0}
     if not callable(llm):
         return {"ok": False, "errors": ["llm must be a function"], "attempts": 0}
     max_attempts = max(1, min(int(max_attempts), 6))
     cat = catalog if catalog is not None else VS._default_catalog()
-    messages, used = build_messages(description.strip(), library, cat, module_dir, k_examples)
-    best, history, last_errors, timed_out = _run_loop(messages, llm, cat, module_dir, max_attempts, time_budget_s, clock)
+    messages, used = build_messages(description.strip() + VDIM.prompt_line(target), library, cat, module_dir, k_examples)
+    best, history, last_errors, timed_out = _run_loop(messages, llm, cat, module_dir, max_attempts, time_budget_s, clock,
+                                                      request=description.strip(), target=target)
 
     if best is None:
         library.record_failure(description, last_errors)

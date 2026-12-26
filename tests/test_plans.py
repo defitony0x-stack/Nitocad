@@ -95,10 +95,10 @@ def test_plan_credits_and_model_access(tmp_db):
     # model access by plan
     cat = {m.provider: m for m in [ai.ModelSpec("a","basic","deepseek","D",True), ai.ModelSpec("b","plus","qwen","Q",True),
            ai.ModelSpec("c","plus","openai","G",True), ai.ModelSpec("d","advanced","anthropic","C",True), ai.ModelSpec("e","engine","rules","R",True)]}
-    for plan, expect in {"free": {"deepseek","qwen","rules"}, "pro": {"deepseek","qwen","rules","openai"},
+    for plan, expect in {"free": {"deepseek","qwen","rules"}, "pro": set(cat),
                          "max": set(cat), "legacy": set(cat)}.items():
         assert {p for p, m in cat.items() if ai.allowed_for_plan(plan, m)} == expect, plan
-    assert ai.required_plan(cat["openai"]) == "pro" and ai.required_plan(cat["anthropic"]) == "max"
+    assert ai.required_plan(cat["openai"]) == "pro" and ai.required_plan(cat["anthropic"]) == "pro"
 
 
 def test_limits_and_labels_follow_the_plan(tmp_db):

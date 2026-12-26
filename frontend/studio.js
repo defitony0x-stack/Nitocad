@@ -348,11 +348,11 @@ function deliver(url, filename) {
 function saveBar(url, filename) {
   const old = $("saveBar"); if (old) old.remove();
   const bar = document.createElement("div"); bar.id = "saveBar";
-  bar.style.cssText = "position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:200;background:#1C1C1C;color:#fff;border-radius:14px;padding:12px 14px;display:flex;gap:10px;align-items:center;font-size:.85rem;";
+  bar.style.cssText = "position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:200;background:#0d1729;color:#ffffff;border-radius:14px;padding:12px 14px;display:flex;gap:10px;align-items:center;font-size:.85rem;";
   bar.innerHTML = `<span style="flex:1;min-width:0;word-break:break-all">Download started. Not saving? ${esc(filename)}</span>`;
   const a = document.createElement("a"); a.href = url; a.textContent = "Tap to save"; a.setAttribute("download", filename);
-  a.style.cssText = "background:#13A57D;color:#fff;padding:9px 14px;border-radius:999px;font-weight:600;text-decoration:none;white-space:nowrap";
-  const x = document.createElement("button"); x.textContent = "\u2715"; x.setAttribute("aria-label", "Dismiss"); x.style.cssText = "background:none;border:0;color:#A6A6A6;font-size:18px";
+  a.style.cssText = "background:#4cc38a;color:#ffffff;padding:9px 14px;border-radius:999px;font-weight:600;text-decoration:none;white-space:nowrap";
+  const x = document.createElement("button"); x.textContent = "\u2715"; x.setAttribute("aria-label", "Dismiss"); x.style.cssText = "background:none;border:0;color:#a9b7d0;font-size:18px";
   x.onclick = () => bar.remove(); a.onclick = () => setTimeout(() => bar.remove(), 1500);
   bar.append(a, x); document.body.appendChild(bar); setTimeout(() => bar.remove(), 25000);
 }
@@ -388,7 +388,7 @@ function upTurn(obj, up = UP.axis) { obj.rotation.x = up === "y" ? Math.PI / 2 :
 const axisNames = (up = UP.axis) => up === "z" ? ["X", "Z", "Y"] : ["X", "Y", "Z"];               // names of the viewer's x, y and z
 function axesFor(up = UP.axis) {
   const y = up === "z" ? [0, 0, -1] : [0, 1, 0], z = up === "z" ? [0, 1, 0] : [0, 0, 1];
-  return [{ name: "X", dir: [1, 0, 0], color: 0xE5484D }, { name: "Y", dir: y, color: 0x30A46C }, { name: "Z", dir: z, color: 0x3E63DD }];
+  return [{ name: "X", dir: [1, 0, 0], color: 0xf2b04b }, { name: "Y", dir: y, color: 0x30A46C }, { name: "Z", dir: z, color: 0x3E63DD }];
 }
 function dimText(size, up = UP.axis) {
   const n = axisNames(up), v = { [n[0]]: size.x, [n[1]]: size.y, [n[2]]: size.z };
@@ -403,7 +403,7 @@ function relabelSection() {
 }
 function axisLabel(letter, color) {
   const c = document.createElement("canvas"); c.width = c.height = 64;
-  const g = c.getContext("2d"); g.font = "600 44px 'IBM Plex Mono', monospace"; g.textAlign = "center"; g.textBaseline = "middle";
+  const g = c.getContext("2d"); g.font = "600 44px 'Archivo', monospace"; g.textAlign = "center"; g.textBaseline = "middle";
   g.fillStyle = "#" + color.toString(16).padStart(6, "0"); g.fillText(letter, 32, 34);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true, toneMapped: false }));
@@ -470,7 +470,7 @@ function toggleUp(forMain = true) {
 function viewerInit() {
   if (V.ready) return;
   const el = $("cvStage");
-  V.scene = new THREE.Scene(); V.scene.background = new THREE.Color(0xEDF2F4);
+  V.scene = new THREE.Scene(); V.scene.background = new THREE.Color(0xeef3fb);
   V.camera = new THREE.PerspectiveCamera(40, 1, 0.1, 2000);
   V.persp = V.camera; V.ortho = new THREE.OrthographicCamera(-50, 50, 50, -50, 0.1, 2000);
   V.plane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0);
@@ -483,7 +483,7 @@ function viewerInit() {
   V.scene.add(new THREE.HemisphereLight(0xffffff, 0xb7c3d1, 0.35));
   const dl = new THREE.DirectionalLight(0xffffff, 1.6); dl.position.set(60, 90, 50); V.scene.add(dl);
   applyRealisticLook(V.scene, V.renderer, dl);
-  V.gridObj = new THREE.GridHelper(160, 16, 0xb7c3d1, 0xd5dde6); V.scene.add(V.gridObj);
+  V.gridObj = new THREE.GridHelper(160, 16, 0xb7c3d1, 0xcfd9ea); V.scene.add(V.gridObj);
   V.axesOn = true; initAxes(V);
   new ResizeObserver(viewerFit).observe(el);
   V.ready = true;
@@ -675,14 +675,14 @@ const STARTERS = [
   ["Drive shaft", "Shaft 12mm diameter, 120mm long, 1mm chamfer"]
 ];
 function thumbSvg(kind) {
-  const s = '<svg viewBox="0 0 84 68" fill="none" stroke="#1C1C1E" stroke-width="1.4" stroke-linejoin="round">';
+  const s = '<svg viewBox="0 0 84 68" fill="none" stroke="#0d1729" stroke-width="1.4" stroke-linejoin="round">';
   const shapes = {
-    gear: '<circle cx="42" cy="34" r="20" fill="#fff"/><circle cx="42" cy="34" r="6"/><path d="M42 10v6M42 52v6M18 34h6M60 34h6M25 17l4 4M55 47l4 4M59 17l-4 4M29 47l-4 4"/>',
-    shaft: '<rect x="8" y="27" width="68" height="14" rx="2" fill="#fff"/><path d="M14 27v14M70 27v14"/>',
-    box: '<path d="M14 26l28-12 28 12v22L42 60 14 48z" fill="#fff"/><path d="M14 26l28 12 28-12M42 38v22"/>',
-    assembly: '<rect x="10" y="46" width="64" height="10" rx="1" fill="#fff"/><path d="M24 46V24h12v12h22v10" fill="#fff"/><circle cx="30" cy="31" r="2"/><path d="M58 36v-8l8 4z"/>',
-    code: '<rect x="12" y="14" width="60" height="40" rx="4" fill="#fff"/><path d="M32 26l-9 8 9 8M52 26l9 8-9 8M45 22l-6 24"/>',
-    bracket: '<path d="M18 18h14v28h34v10H18z" fill="#fff"/><circle cx="25" cy="27" r="2"/><circle cx="25" cy="42" r="2"/><circle cx="48" cy="51" r="2"/><circle cx="60" cy="51" r="2"/>'
+    gear: '<circle cx="42" cy="34" r="20" fill="#ffffff"/><circle cx="42" cy="34" r="6"/><path d="M42 10v6M42 52v6M18 34h6M60 34h6M25 17l4 4M55 47l4 4M59 17l-4 4M29 47l-4 4"/>',
+    shaft: '<rect x="8" y="27" width="68" height="14" rx="2" fill="#ffffff"/><path d="M14 27v14M70 27v14"/>',
+    box: '<path d="M14 26l28-12 28 12v22L42 60 14 48z" fill="#ffffff"/><path d="M14 26l28 12 28-12M42 38v22"/>',
+    assembly: '<rect x="10" y="46" width="64" height="10" rx="1" fill="#ffffff"/><path d="M24 46V24h12v12h22v10" fill="#ffffff"/><circle cx="30" cy="31" r="2"/><path d="M58 36v-8l8 4z"/>',
+    code: '<rect x="12" y="14" width="60" height="40" rx="4" fill="#ffffff"/><path d="M32 26l-9 8 9 8M52 26l9 8-9 8M45 22l-6 24"/>',
+    bracket: '<path d="M18 18h14v28h34v10H18z" fill="#ffffff"/><circle cx="25" cy="27" r="2"/><circle cx="25" cy="42" r="2"/><circle cx="48" cy="51" r="2"/><circle cx="60" cy="51" r="2"/>'
   };
   return s + (shapes[kind] || shapes.box) + "</svg>";      // an unknown kind gets a neutral solid, not a bracket
 }
@@ -749,18 +749,10 @@ function followupsHtml(part) {
 /* ============================================================ Home (the screen before a design has started) */
 const homeStore = (() => { try { return window.localStorage; } catch (e) { return { getItem() { return null; }, setItem() {} }; } })();
 let homeOb = Home.readOnboarding(homeStore);
-/* Guided / Professional: one project, two ways to look at it. An explicit choice is remembered; until then it follows how experienced the person said they are. */
-let workspaceMode = Modes.readMode(homeStore, homeOb.level);
-function renderModeSwitch() { $("modeSwitch").innerHTML = Modes.modeSwitchHtml(workspaceMode, esc); document.documentElement.dataset.mode = workspaceMode; }
-function setMode(m) {
-  if (!Modes.MODES.some((x) => x.id === m) || m === workspaceMode) return;
-  workspaceMode = m; Modes.saveMode(homeStore, m);
-  renderModeSwitch(); renderCanvas();
-}
 function modeSpecsHtml(part, c) {
   const vers = versionsOf(c, part);
   const ctx = { esc, versions: vers.map((p) => ({ id: p.id, title: p.title })), currentId: part.id, hasRequirements: Array.isArray(part.reqResults) && part.reqResults.length > 0 };
-  return workspaceMode === "guided" ? Modes.guidedHtml(part, ctx) : Modes.professionalHtml(part, ctx);
+  return Modes.specsHtml(part, ctx);
 }
 function homeTiers() {
   return aiModels().map((m) => ({ id: m.id, label: modelName(m), on: m.id === S.model, usable: modelOk(m) || needsUpgrade(m), meta: modelMeta(m) }));
@@ -849,7 +841,7 @@ function fitModel(obj) {
 }
 function sizeLabel(size) { return dimText(size, UP.pref); }
 function newStage(w, h, preserve) {
-  const scene = new THREE.Scene(); scene.background = new THREE.Color(0xEDF2F4);
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(0xeef3fb);
   const camera = new THREE.PerspectiveCamera(40, w / h, 0.1, 2000);
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: !!preserve });
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.setSize(w, h);
@@ -934,7 +926,7 @@ async function startLiveCard(host, part) {
     const face = hit && live.analysis.faceAt(hit.faceIndex);
     if (!face) return;
     if (live.picks.length >= 2) clearPick();
-    live.picks.push(face); mark(face, live.picks.length === 1 ? 0xe8601c : 0x2f7de1);
+    live.picks.push(face); mark(face, live.picks.length === 1 ? 0x4cc38a : 0x2f7de1);
     showPick(); kick(300);
   };
   let down = null;
@@ -1983,7 +1975,6 @@ $("canvasBtn").addEventListener("click", () => { const c = chat(), p = c && last
 $("creditChip").addEventListener("click", openCredits);
 $("newChat").addEventListener("click", () => { S.activeId = null; S.activePartId = null; closeCanvas(); closeSide(); renderAll(); $("input").focus(); });
 $("chatSearch").addEventListener("input", renderSide);
-$("modeSwitch").addEventListener("click", (e) => { const b = e.target.closest("[data-mode]"); if (b) setMode(b.dataset.mode); });
 $("panel").addEventListener("click", (e) => {
   const say = e.target.closest("[data-guided-say]"); if (say) { send(say.dataset.guidedSay); return; }
   const ver = e.target.closest("[data-pro-version]"); if (ver) { openCanvas(ver.dataset.proVersion, "specs"); return; }
@@ -1991,7 +1982,7 @@ $("panel").addEventListener("click", (e) => {
 });
 $("threadInner").addEventListener("click", homeClick);
 $("threadInner").addEventListener("keydown", (e) => { if (e.target.id === "homeInput" && e.key === "Enter" && !e.shiftKey && !IS_TOUCH) { e.preventDefault(); homeSend(); } });
-$("signOut").addEventListener("click", async () => { await Auth.signOut(); if (DEMO) location.href = "studio.html"; else route(); });
+$("signOut").addEventListener("click", async () => { await Auth.signOut(); if (DEMO) location.href = "workspace.html"; else route(); });
 $("tReset").addEventListener("click", viewerReset);
 $("tWire").addEventListener("click", (e) => { V.wire = !V.wire; e.currentTarget.setAttribute("aria-pressed", V.wire); applyWire(); });
 $("tOrtho").addEventListener("click", (e) => { const on = V.camera !== V.ortho; setOrtho(on); e.currentTarget.setAttribute("aria-pressed", String(on)); });
@@ -2126,7 +2117,7 @@ Auth.onError = (e) => { $("gateErr").textContent = (e && e.message) || "Sign-in 
 function renderAll() {
   const c = chat();
   $("chatTitle").textContent = c ? c.title : "New design";
-  renderModeSwitch(); renderSide(); renderThread(); renderCanvas();
+  renderSide(); renderThread(); renderCanvas();
 }
 function fillAccount() {
   const s = Auth.getSession(), name = DEMO ? "Demo account" : Auth.displayName(s);

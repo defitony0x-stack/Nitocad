@@ -384,6 +384,27 @@ class Billing:
                 removed += r["remaining"]
         return removed
 
+    def claw_back(self, period_key: str, share: float, ref: str, now: datetime | None = None) -> dict | None:
+        """Remove `share` (0 to 1) of the top-up granted under period_key, after its payment was returned. Credits
+        already spent cannot be taken. None when no top-up matches."""
+        now = now or _now()
+        with self._tx() as conn:
+            g = conn.execute("SELECT id, user_id, amount, remaining FROM credit_grants WHERE source = 'topup' AND period_key = ?",
+                             (period_key,)).fetchone()
+            if g is None:
+                return None
+            owed = math.ceil(g["amount"] * min(max(share, 0.0), 1.0))
+            removed = min(owed, g["remaining"])
+            if removed:
+                conn.execute("UPDATE credit_grants SET remaining = remaining - ? WHERE id = ?", (removed, g["id"]))
+                self._log(conn, g["user_id"], "clawback", -removed, g["id"], ref, now)
+            return {"user_id": g["user_id"], "amount": g["amount"], "removed": removed, "short": owed - removed}
+
+    def topup_size(self, period_key: str) -> int | None:
+        with self._connect() as conn:
+            g = conn.execute("SELECT amount FROM credit_grants WHERE source = 'topup' AND period_key = ?", (period_key,)).fetchone()
+        return g["amount"] if g else None
+
     def refund(self, reservation_id: str, now: datetime | None = None) -> int:
         """Full refund for a platform failure. Credits return to the original
         grants. If a grant has expired since, its credits stay expired."""

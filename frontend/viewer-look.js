@@ -26,7 +26,7 @@ const FINISHES = [
   [/brass|bronze/i, { color: 0xc9a45c, metalness: 0.9, roughness: 0.3 }],
   [/copper/i, { color: 0xb87333, metalness: 0.92, roughness: 0.27 }],
   [/steel|iron/i, { color: 0x8d949c, metalness: 0.88, roughness: 0.34 }],
-  [/\b(abs|pla|petg|nylon|pom|delrin|acetal|polycarbonate|resin|plastic)\b/i, { color: 0xe3e5e8, metalness: 0, roughness: 0.55 }],
+  [/\b(abs|pla|petg|nylon|pom|delrin|acetal|polycarbonate|resin|plastic)\b/i, { color: 0xcfd9ea, metalness: 0, roughness: 0.55 }],
 ];
 const ALUMINUM = { color: 0xcdd1d7, metalness: 0.85, roughness: 0.36 };
 

@@ -1,0 +1,145 @@
+{
+ "version": 1,
+ "cases": [
+  {
+   "id": "beyond-hex",
+   "prompt": "hexagonal prism 30 mm across the flats and 10 mm thick with a 10 mm hole through the centre",
+   "part_type": "beyond_catalogue",
+   "expect": {
+    "size_mm": [
+     10,
+     30,
+     34.641
+    ],
+    "volume_mm3": 7008.83,
+    "holes": 1
+   }
+  },
+  {
+   "id": "beyond-cross",
+   "prompt": "plus-shaped block made of two 60 x 20 mm bars crossing at right angles at their centres, 5 mm thick, no holes",
+   "part_type": "beyond_catalogue",
+   "expect": {
+    "size_mm": [
+     5,
+     60,
+     60
+    ],
+    "volume_mm3": 10000,
+    "holes": 0
+   }
+  },
+  {
+   "id": "beyond-stairs",
+   "prompt": "staircase block with three steps, each step 20 mm deep and 10 mm high, 40 mm wide",
+   "part_type": "beyond_catalogue",
+   "expect": {
+    "size_mm": [
+     30,
+     40,
+     60
+    ],
+    "volume_mm3": 48000,
+    "holes": null
+   }
+  },
+  {
+   "id": "beyond-wedge",
+   "prompt": "solid wedge 20 mm wide whose side profile is a right-angled triangle 50 mm long and 30 mm high",
+   "part_type": "beyond_catalogue",
+   "expect": {
+    "size_mm": [
+     20,
+     30,
+     50
+    ],
+    "volume_mm3": 15000,
+    "holes": 0
+   }
+  },
+  {
+   "id": "beyond-frame",
+   "prompt": "square frame 80 x 80 mm outside with a 60 x 60 mm square opening, 6 mm thick",
+   "part_type": "beyond_catalogue",
+   "expect": {
+    "size_mm": [
+     6,
+     80,
+     80
+    ],
+    "volume_mm3": 16800,
+    "holes": null
+   }
+  },
+  {
+   "id": "beyond-frustum",
+   "prompt": "truncated cone 40 mm diameter at the base, 20 mm at the top, 30 mm tall",
+   "part_type": "beyond_catalogue",
+   "expect": {
+    "size_mm": [
+     30,
+     40,
+     40
+    ],
+    "volume_mm3": 21991.149,
+    "holes": 0
+   }
+  },
+  {
+   "id": "beyond-torus",
+   "prompt": "ring shaped like a torus with 60 mm outside diameter and a 10 mm round cross-section",
+   "part_type": "beyond_catalogue",
+   "expect": {
+    "size_mm": [
+     10,
+     60,
+     60
+    ],
+    "volume_mm3": 12337.006,
+    "holes": null
+   }
+  },
+  {
+   "id": "beyond-window",
+   "prompt": "plate 100 x 60 x 5 mm with a 40 x 20 mm rectangular window cut through the centre",
+   "part_type": "beyond_catalogue",
+   "expect": {
+    "size_mm": [
+     5,
+     60,
+     100
+    ],
+    "volume_mm3": 26000,
+    "holes": null
+   }
+  },
+  {
+   "id": "beyond-half",
+   "prompt": "half cylinder 40 mm diameter and 50 mm long, cut flat along its axis",
+   "part_type": "beyond_catalogue",
+   "expect": {
+    "size_mm": [
+     20,
+     40,
+     50
+    ],
+    "volume_mm3": 31415.927,
+    "holes": 0
+   }
+  },
+  {
+   "id": "beyond-sqhole",
+   "prompt": "cylinder 30 mm diameter and 40 mm long with a 10 x 10 mm square hole right through its length",
+   "part_type": "beyond_catalogue",
+   "expect": {
+    "size_mm": [
+     30,
+     30,
+     40
+    ],
+    "volume_mm3": 24274.334,
+    "holes": null
+   }
+  }
+ ]
+}

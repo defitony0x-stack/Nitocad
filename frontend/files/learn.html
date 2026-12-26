@@ -2,7 +2,7 @@
 <html lang="en" data-theme="dark">
 <head>
 <meta name="robots" content="noindex, follow">
-<script>(function(){var e=/[?&]embed=1/.test(location.search);if(e)document.documentElement.classList.add("embed");else if(top===self){var n=location.pathname.split("/").pop().replace(".html","");location.replace("studio.html#tool="+n);}})();</script>
+<script>(function(){var e=/[?&]embed=1/.test(location.search);if(e)document.documentElement.classList.add("embed");else if(top===self){var n=location.pathname.split("/").pop().replace(".html","");location.replace("workspace.html#tool="+n);}})();</script>
 <style>html.embed header,html.embed footer,html.embed .topnav,html.embed nav.wrap{display:none!important}html.embed body{padding-top:0!important}</style>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -78,7 +78,7 @@
 </head>
 <body>
 <header><div class="wrap"><a href="index.html" class="logo">Nit<span>o</span>CAD</a>
-<nav><a href="studio.html">Workspace</a><a href="pricing.html">Pricing</a></nav></div></header>
+<nav><a href="workspace.html">Workspace</a><a href="pricing.html">Pricing</a></nav></div></header>
 <main><div class="wrap">
   <h1>Learn</h1>
   <p class="lead">Short lessons, one step at a time. No CAD experience needed.</p>
@@ -94,7 +94,7 @@
 document.querySelectorAll("[data-try]").forEach(function (b) {
   b.addEventListener("click", function () {
     try { sessionStorage.setItem("nito_prefill", b.getAttribute("data-try")); } catch (e) { /* storage blocked: the Workspace just opens empty */ }
-    (window.top || window).location.href = "studio.html";
+    (window.top || window).location.href = "workspace.html";
   });
 });
 </script>

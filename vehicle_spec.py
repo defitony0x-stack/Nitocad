@@ -24,19 +24,21 @@ Rules
   * A string that starts with "=" is an expression. Anything else is a literal. Expressions are parsed with a strict
     whitelist (arithmetic, a few math functions, comparisons); no attribute access, no calls to anything else.
   * `repeat` {n, step} makes id_1..id_n, offset by i*step (i counts from 0; i and n are usable in expressions).
-  * `mirror: "y"` makes id_l and id_r with the y position negated. Rotation is NOT mirrored; set it yourself.
+  * `mirror: "y"` makes id_left and id_right (id_1_left with repeat) with the y position negated. Rotation is NOT mirrored; set it yourself.
   * A component may give a `mate` instead of a `position` (face or coaxial, see mates.py). Numbers in a mate may be
     "=expressions". `to` names an EARLIER part; in a repeated or mirrored component use {i} (1-based) and {side}
-    ("_l", "_r" or "") in it, e.g. "to": "axle_{i}". Mates need quarter-turn (multiples of 90 degrees) rotations on
+    ("_left", "_right" or "") in it, e.g. "to": "axle_{i}". Mates need quarter-turn (multiples of 90 degrees) rotations on
     both parts; that is a limit of the mate solver, not of this layer.
   * Modules (reusable internals): {"id": "front", "module": "wheel_on_axle", "params": {"rim_dia": "=wheel_dia"},
     "position": [...], "assembly": "x"} places a module from `spec["modules"]` or vehicles/modules/<name>.json. A module
     has its own params/derived/components/checks and cannot see the vehicle's names (it is reusable). Its parts are
     named <id>_<component>. Modules are translated only (no rotation), cannot repeat or nest; list instances instead.
   * `between`: [[x1,y1,z1],[x2,y2,z2]] on a linear part (tube, shaft) sets position, rotation and length_mm from the two
-    end points, so frames are drawn by their joints. Only tubes in the X-Z plane or along Y are supported. Assumes the
-    part's axis is local Z and (origin "center", default) its origin is mid-length; use "origin": "base" if the origin
-    is at the start. THESE TWO ASSUMPTIONS ARE NOT VERIFIED against the real templates; check them on CadQuery.
+    end points, so frames are drawn by their joints. Any direction works, including rails that close in toward the
+    front when seen from above. With `mirror`, the right-hand tube is the mirror image of the left, not a copy. The part's
+    axis is local +Z and its origin is at the START of the part ("origin": "base", the default), which is how the tube and
+    shaft templates are built (`extrude(length)` from the XY plane). Use "origin": "center" only for a part whose
+    origin is mid-length. Read from the template source; not yet confirmed by building real geometry.
   * Parameters are checked against the part catalog by assembly_planner.validate_spec, so a bad parameter fails here.
   * No part-count cap. A guard on expansion size (MAX_EXPANDED) stops a typo such as n = 1e9 from hanging the server.
   * Nothing here builds geometry or measures it. `checks` are arithmetic on your parameters only.
@@ -142,6 +144,16 @@ def evaluate(expr: str, env: dict[str, float]) -> float | bool:
     return out
 
 
+def _tube_rotation(d: list[float], length: float) -> list[float]:
+    """Euler angles [rx, ry, 0] in degrees that turn a part's local +Z axis onto the direction d, in the assembly's
+    convention (R = Rx * Ry * Rz, as in mating.transform_from_pose). The roll about the axis is free for a tube, so
+    rz = 0. From R*z = (sin ry, -sin rx cos ry, cos rx cos ry)."""
+    ux, uy, uz = (c / length for c in d)
+    ry = math.asin(max(-1.0, min(1.0, ux)))
+    rx = math.atan2(-uy, uz) if math.cos(ry) > 1e-9 else 0.0
+    return [math.degrees(rx), math.degrees(ry), 0.0]
+
+
 def _resolve_value(v: Any, env: dict[str, float]) -> Any:
     """Walk a literal/expression tree: strings starting with '=' are evaluated, containers recurse."""
     if isinstance(v, str) and v.startswith("="):
@@ -175,7 +187,7 @@ def _eval_derived(items: Any, env: dict[str, float], errors: list[str], prefix: 
                 del pending[k]
                 progressed = True
             except SpecError as e:
-                if str(e).startswith("unknown name"):
+                if "unknown name" in str(e):
                     waiting[k] = str(e)                      # may resolve once another value exists
                 else:
                     errors.append(f"{prefix}derived {k!r}: {e}")
@@ -296,6 +308,39 @@ def _flatten(components: list[Any], env: dict[str, float], errors: list[str], in
     return out, mod_checks
 
 
+_LEGACY_TOKEN = {"l": "left", "r": "right", "fl": "front_left", "fr": "front_right", "rl": "rear_left", "rr": "rear_right"}
+
+
+def _legacy_to_new(name: str) -> str:
+    """wheel_fl_tyre -> wheel_front_left_tyre, half_shaft_l -> half_shaft_left, crank_1_r -> crank_1_right."""
+    return "_".join(_LEGACY_TOKEN.get(t, t) for t in str(name).split("_"))
+
+
+def canon_name(name: str, known: set[str]) -> str:
+    """A reference to a part by the name an older spec used. Mirrored parts used to be called id_l and id_r; they are id_left
+    and id_right now. A name that exists is returned as it is; otherwise the spelled-out form if that exists; otherwise
+    the name unchanged, so a genuine typo still fails where it always did."""
+    if name in known or not isinstance(name, str):
+        return name
+    new = _legacy_to_new(name)
+    return new if new in known else name
+
+
+def _canon_explode(raw: Any, known: set[str]) -> dict[str, Any]:
+    """The spec's explode settings with part names brought up to date (see canon_name)."""
+    if not isinstance(raw, dict):
+        return {}
+    out = dict(raw)
+    if isinstance(raw.get("directions"), dict):
+        out["directions"] = {canon_name(k, known): v for k, v in raw["directions"].items()}
+    if isinstance(raw.get("intended_contact"), list):
+        out["intended_contact"] = [[canon_name(n, known) for n in pair] if isinstance(pair, (list, tuple)) else pair
+                                   for pair in raw["intended_contact"]]
+    if isinstance(raw.get("fixed"), str):
+        out["fixed"] = canon_name(raw["fixed"], known)
+    return out
+
+
 def expand_vehicle(spec: Any, overrides: dict[str, Any] | None = None,
                    catalog: dict[str, dict[str, Any]] | None = None,
                    module_dir: Path | None = None) -> dict[str, Any]:
@@ -373,6 +418,7 @@ def expand_vehicle(spec: Any, overrides: dict[str, Any] | None = None,
             except SpecError as e:
                 errors.append(f"{label}: {e}")
                 break
+            flip_r = False                      # a tube slanted in plan view must be mirrored by flipping its direction
             if "between" in comp:
                 if rep or "position" in comp or "rotation" in comp or "mate" in comp or "source" in comp:
                     errors.append(f"{label}: 'between' cannot be combined with repeat, position, rotation, mate or source")
@@ -393,20 +439,24 @@ def expand_vehicle(spec: Any, overrides: dict[str, Any] | None = None,
                 elif abs(d[0]) < 1e-9 and abs(d[2]) < 1e-9:
                     rot = [-90.0 if d[1] > 0 else 90.0, 0.0, 0.0]
                 else:
-                    errors.append(f"{label}: between supports tubes in the X-Z plane or along Y only")
-                    break
-                if comp.get("origin", "center") not in ("center", "base"):
+                    rot = _tube_rotation(d, length)             # any other direction, slanted in plan view as well
+                    flip_r = True
+                if comp.get("origin", "base") not in ("center", "base"):
                     errors.append(f"{label}: origin must be 'center' or 'base'")
                     break
-                pos = [float(c) for c in (a if comp.get("origin") == "base" else [(float(a[k]) + float(b[k])) / 2 for k in range(3)])]
+                pos = [float(c) for c in (a if comp.get("origin", "base") == "base" else [(float(a[k]) + float(b[k])) / 2 for k in range(3)])]
                 params = {**(params if isinstance(params, dict) else {}), "length_mm": round(length, 4)}
             if not (isinstance(step, list) and len(step) == 3 and isinstance(pos, list) and len(pos) == 3
                     and isinstance(rot, list) and len(rot) == 3):
                 errors.append(f"{label}: position, rotation and repeat.step must each be [x, y, z]")
                 break
             off = comp.get("_offset", [0.0, 0.0, 0.0])
-            base_pos = [float(pos[k]) + i * float(step[k]) + off[k] for k in range(3)]
-            sides = [("", base_pos)] if mirror is None else [("_l", base_pos), ("_r", [base_pos[0], -base_pos[1], base_pos[2]])]
+            own = [float(pos[k]) + i * float(step[k]) for k in range(3)]
+            # mirror the part's OWN y, then add the module instance offset: mirroring after the offset sent the
+            # left wheel's second bearing to the right wheel (right place by symmetry, wrong name and group)
+            moved = lambda v: [v[k] + off[k] for k in range(3)]
+            base_pos = moved(own)
+            sides = [("", base_pos)] if mirror is None else [("_left", base_pos), ("_right", moved([own[0], -own[1], own[2]]))]
             for side_suffix, p3 in sides:
                 mate = None
                 if "mate" in comp:
@@ -425,7 +475,7 @@ def expand_vehicle(spec: Any, overrides: dict[str, Any] | None = None,
                         errors.append(f"{label}: repeat.step has no effect on a mated part; use {{i}} in mate.offset instead")
                         break
                     if isinstance(mate, dict) and isinstance(mate.get("to"), str):
-                        mate["to"] = mate["to"].replace("{i}", str(i + 1)).replace("{side}", side_suffix)
+                        mate["to"] = canon_name(mate["to"].replace("{i}", str(i + 1)).replace("{side}", side_suffix), seen)
                 name = cid + (f"_{i + 1}" if rep else "") + side_suffix
                 if name in seen:
                     errors.append(f"{label}: expanded id {name!r} is used twice")
@@ -435,15 +485,29 @@ def expand_vehicle(spec: Any, overrides: dict[str, Any] | None = None,
                     external.append({"name": name, "source": comp["source"], "assembly": asm,
                                      "position": [round(c, 4) for c in p3], "rotation": rot})
                 else:
+                    side_rot = [-rot[0], rot[1], rot[2]] if (flip_r and side_suffix == "_right") else rot
                     parts.append({"name": name, "part_type": comp.get("type"), "parameters": params,
                                   **({"mate": mate} if mate is not None else {"position": [round(c, 4) for c in p3]}),
-                                  "rotation": rot,
+                                  "rotation": side_rot,
                                   **({"material": comp["material"]} if comp.get("material") else {})})
                 assemblies.setdefault(asm, []).append(name)
                 if comp.get("fixed"):
                     fixed.setdefault(asm, name)
         if "source" not in comp and comp.get("type") not in cat_types:
             errors.append(f"{label}: type {comp.get('type')!r} is not in the part catalog")
+
+    # --- counts must be whole numbers: an expression such as "=44" or "=n/2" gives 44.0, and a template that does
+    # range(teeth) or loops over hole_count then fails with "'float' object cannot be interpreted as an integer"
+    if parts and not errors:
+        warnings += whole_number_counts(parts, cat_types)
+
+    # --- hollow solid bodies, so a body is a sheet-metal skin whatever the model wrote ---------------------
+    shelled: list[str] = []
+    shell_problems: list[str] = []
+    if parts and not errors:
+        import vehicle_shell
+        shelled, shell_problems = vehicle_shell.auto_shell(parts, env.get("body_wall_mm"))
+        warnings += [f"auto shell: {m}" for m in shell_problems]
 
     # --- hand the parts to the existing validator ------------------------------------------------------
     if parts and not errors:
@@ -482,9 +546,24 @@ def expand_vehicle(spec: Any, overrides: dict[str, Any] | None = None,
     return {"ok": not errors, "errors": errors, "warnings": warnings,
             "params": {**{k: env[k] for k in env}}, "parts": parts, "external": external,
             "assemblies": assemblies, "fixed": fixed, "checks": checks,
-            "explode": spec.get("explode") if isinstance(spec.get("explode"), dict) else {},
+            "auto_shelled": shelled, "shell_problems": shell_problems,
+            "explode": _canon_explode(spec.get("explode"), seen),
             "limits": ["Arithmetic checks only: no geometry has been built or measured.",
                        "Mirror flips position only; rotation is yours to set."]}
+
+
+def whole_number_counts(parts: list[dict[str, Any]], catalog: dict[str, dict[str, Any]] | None = None) -> list[str]:
+    """Apply validator.whole_number_counts to every expanded part, in place. Returns the warnings."""
+    from validator import whole_number_counts as fix
+    notes: list[str] = []
+    for p in parts:
+        prm = p.get("parameters")
+        if isinstance(prm, dict):
+            new, n = fix(p.get("part_type") or p.get("type"), prm)
+            if new is not prm:
+                prm.update(new)
+            notes += [f"{p.get('name')}: {m}" for m in n]
+    return notes
 
 
 def _default_catalog() -> dict[str, dict[str, Any]]:

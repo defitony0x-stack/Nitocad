@@ -7,25 +7,25 @@
 <meta name="description" content="NitoCAD plans: start free, or subscribe to Pro or Max for unlimited projects, Expert AI and every export format, including STEP, IGES, DXF and PDF.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;1,9..144,500&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..700&display=swap" rel="stylesheet">
 <style>
-  :root{--ink:#1C1C1E;--ink-soft:#5E5E63;--orange:#1C1C1E;--dot:#E8601C;--orange-deep:#0E0E10;--gold:#C9A24B;--paper:#FAFAF8;--fog:#F0F0EE;--line:#E3E3E0;--radius:14px;--accent:#3B82F6;--ok:#13A57D;}
+  :root{--ink:#0d1729;--ink-soft:#44597f;--orange:#0d1729;--dot:#4cc38a;--orange-deep:#0d1729;--gold:#f2b04b;--paper:#eef3fb;--fog:#eef3fb;--line:#cfd9ea;--radius:14px;--accent:#4cc38a;--ok:#4cc38a;}
   *{box-sizing:border-box;}
   html{scroll-behavior:smooth;}
-  body{margin:0;background:var(--paper);color:var(--ink);font-family:'IBM Plex Sans',sans-serif;-webkit-font-smoothing:antialiased;}
+  body{margin:0;background:var(--paper);color:var(--ink);font-family:'Archivo',sans-serif;-webkit-font-smoothing:antialiased;}
   a{color:var(--orange-deep);}
-  h1,h2,h3{font-family:'Fraunces',serif;color:var(--ink);font-weight:700;margin:0;}
+  h1,h2,h3{font-family:'Archivo',serif;color:var(--ink);font-weight:700;margin:0;}
   .wrap{max-width:1080px;margin:0 auto;padding:0 32px;}
   :focus-visible{outline:2px solid var(--orange-deep);outline-offset:3px;}
   .sp-head{border-bottom:1px solid var(--line);}
   .sp-head .wrap{display:flex;align-items:center;justify-content:space-between;height:72px;}
-  .logo{font-family:'Fraunces',serif;font-style:italic;font-weight:500;font-size:1.5rem;text-decoration:none;color:var(--ink);}
+  .logo{font-family:'Archivo',serif;font-style:italic;font-weight:500;font-size:1.5rem;text-decoration:none;color:var(--ink);}
   .logo span{color:var(--dot);}
   .sp-nav{display:flex;gap:26px;align-items:center;}
   .sp-nav a{text-decoration:none;color:var(--ink-soft);font-size:.92rem;font-weight:500;}
   .sp-nav a:hover,.sp-nav a[aria-current="page"]{color:var(--ink);}
   .btn{display:inline-flex;align-items:center;justify-content:center;padding:12px 22px;border-radius:999px;font:inherit;font-weight:600;font-size:.92rem;text-decoration:none;border:1.5px solid transparent;cursor:pointer;transition:background .15s ease,color .15s ease;}
-  .btn-primary{background:var(--orange);color:#fff;}
+  .btn-primary{background:var(--orange);color:#ffffff;}
   .btn-primary:hover{background:var(--orange-deep);}
   .btn-ghost{background:transparent;color:var(--ink);border-color:var(--ink);}
   .btn-ghost:hover{background:var(--ink);color:var(--paper);}
@@ -34,11 +34,11 @@
   main h1{font-size:2.6rem;line-height:1.12;margin-bottom:14px;}
   .lead{color:var(--ink-soft);font-size:1.08rem;line-height:1.65;max-width:60ch;margin:0 0 40px;font-weight:600;}
   .plans{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;align-items:stretch;}
-  .card{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:28px;display:flex;flex-direction:column;gap:12px;position:relative;}
+  .card{background:#ffffff;border:1px solid var(--line);border-radius:var(--radius);padding:28px;display:flex;flex-direction:column;gap:12px;position:relative;}
   .card.best{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);}
-  .badge{position:absolute;top:-12px;left:24px;background:var(--accent);color:#fff;font-size:.74rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:4px 10px;border-radius:999px;}
+  .badge{position:absolute;top:-12px;left:24px;background:var(--accent);color:#ffffff;font-size:.74rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:4px 10px;border-radius:999px;}
   .card h3{font-size:1.3rem;}
-  .amount b{font-family:'Fraunces',serif;font-size:2.2rem;font-weight:500;}
+  .amount b{font-family:'Archivo',serif;font-size:2.2rem;font-weight:500;}
   .amount span{color:var(--ink-soft);font-size:.9rem;margin-left:6px;}
   .card p{margin:0;color:var(--ink-soft);line-height:1.6;font-size:.96rem;}
   .card ul{margin:0;padding-left:18px;line-height:1.7;font-size:.94rem;}
@@ -49,22 +49,22 @@
   .meter i{display:block;height:100%;background:var(--accent);border-radius:999px;}
   .msg{margin:18px 0 0;padding:12px 16px;border-radius:10px;border:1px solid var(--line);font-size:.94rem;display:none;}
   .msg.show{display:block;}
-  .msg.err{border-color:#d9534f;color:#d9534f;}
+  .msg.err{border-color:#f2b04b;color:#f2b04b;}
   h2.section{font-size:1.7rem;margin:64px 0 18px;}
   .tbl{overflow-x:auto;border:1px solid var(--line);border-radius:var(--radius);}
   table{border-collapse:collapse;width:100%;min-width:640px;font-size:.95rem;}
   th,td{padding:14px 18px;text-align:center;border-bottom:1px solid var(--line);}
   th:first-child,td:first-child{text-align:left;color:var(--ink);font-weight:500;}
-  thead th{font-family:'Fraunces',serif;font-size:1.05rem;}
+  thead th{font-family:'Archivo',serif;font-size:1.05rem;}
   th.pro,td.pro{color:var(--accent);font-weight:600;}
-  th.max,td.max{color:#8B5CF6;font-weight:600;}
+  th.max,td.max{color:#4cc38a;font-weight:600;}
   tbody tr:last-child td{border-bottom:0;}
   .yes{color:var(--ok);font-weight:700;}
   .no{color:var(--ink-soft);}
   .fine{margin-top:14px;color:var(--ink-soft);font-size:.9rem;line-height:1.65;max-width:72ch;}
   .packs{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:18px;}
-  .pack{border:1px solid var(--line);border-radius:var(--radius);padding:20px;display:flex;flex-direction:column;gap:6px;background:#fff;}
-  .pack b{font-family:'Fraunces',serif;font-size:1.3rem;font-weight:500;}
+  .pack{border:1px solid var(--line);border-radius:var(--radius);padding:20px;display:flex;flex-direction:column;gap:6px;background:#ffffff;}
+  .pack b{font-family:'Archivo',serif;font-size:1.3rem;font-weight:500;}
   .pack span{color:var(--ink-soft);font-size:.9rem;}
   .pack .btn{margin-top:10px;align-self:flex-start;}
   details{border-top:1px solid var(--line);padding:16px 0;}
@@ -106,16 +106,17 @@
 <meta name="twitter:image" content="https://nitocad.vercel.app/og-image.png">
 <!-- seo:end -->
 <script defer src="/_vercel/insights/script.js"></script>
+<link rel="stylesheet" href="brand.css">
 </head>
 <body>
 <header class="sp-head">
   <div class="wrap">
-    <a href="index.html" class="logo">Nit<span>o</span>CAD</a>
+    <a href="index.html" class="logo">Nito<span>CAD</span></a>
     <nav class="sp-nav" aria-label="Site">
       <a href="index.html">Home</a>
       <a href="pricing.html" aria-current="page">Pricing</a>
       <a href="exports.html">Exports</a>
-      <a href="studio.html" class="btn btn-primary">Open the Workspace</a>
+      <a href="workspace.html" class="btn btn-primary">Open the Workspace</a>
     </nav>
   </div>
 </header>
@@ -138,7 +139,7 @@
         </ul>
         <div class="meterbox" data-meter="free" hidden></div>
         <div class="status" data-status="free"></div>
-        <a href="studio.html" class="btn btn-ghost">Start free</a>
+        <a href="workspace.html" class="btn btn-ghost">Start free</a>
       </section>
 
       <section class="card best" aria-labelledby="plan-pro">
@@ -396,8 +397,8 @@
   function checkout(action, email) {
     var isPlan = action.kind === "plan";
     var body = isPlan
-      ? { plan: action.plan, email: email, success_url: location.origin + "/studio.html?subscribed=1", cancel_url: location.href }
-      : { pack: action.pack, email: email || undefined, success_url: location.origin + "/studio.html?topup=1", cancel_url: location.href };
+      ? { plan: action.plan, email: email, success_url: location.origin + "/workspace.html?subscribed=1", cancel_url: location.href }
+      : { pack: action.pack, email: email || undefined, success_url: location.origin + "/workspace.html?topup=1", cancel_url: location.href };
     say("Opening checkout...", false);
     var headers = Object.assign({ "Content-Type": "application/json" }, Auth.authHeader());
     fetch(API + (isPlan ? "/billing/subscribe" : "/billing/topup"), { method: "POST", headers: headers, body: JSON.stringify(body) })

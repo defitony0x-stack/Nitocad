@@ -198,10 +198,27 @@ def handle_webhook(raw_body: bytes, headers: Mapping[str, str]) -> str:
         result = _on_invoice_paid(data)
     elif event_type == "collection.succeeded":
         result = _on_collection_succeeded(data)
+    elif event_type in ("refund.paid", "dispute.lost"):
+        result = _on_money_returned(event_type, data)
     else:
         result = f"ignored:{event_type}"
     db.mark_bachs_event_processed(event_id)
     return result
+
+
+def _on_money_returned(event_type: str, data: Mapping[str, Any]) -> str:
+    charge_id = data.get("charge_id")
+    if not charge_id:
+        logger.error("bachs %s without a charge_id, check it by hand", event_type)
+        return f"unmatched:{event_type}"
+    money = data.get("refunded_amount") if event_type == "refund.paid" else data.get("amount")
+    done = db.claw_back_payment(str(charge_id), money, f"{event_type}:{charge_id}")
+    if done is None:
+        logger.error("bachs %s for charge %s is not a top-up (a plan payment?): review the account by hand", event_type, charge_id)
+        return f"manual-review:{charge_id}"
+    if done["short"]:
+        logger.error("bachs %s: %s had already spent %s of the refunded credits", event_type, done["user_id"], done["short"])
+    return f"clawback:{done['user_id']}:{done['removed']}"
 
 
 def _parse_time(value: str | None) -> datetime | None:
